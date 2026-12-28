@@ -11,7 +11,7 @@
 <style>
 :root {
   --bg: #eef2ff;
-  --surface: rgba(255, 255, 255, 0.94);
+  --surface: rgba(255, 255, 255, 0.95);
   --card: #ffffff;
   --ink: #0f172a;
   --muted: #64748b;
@@ -24,7 +24,7 @@
 }
 :root.dark {
   --bg: #020617;
-  --surface: rgba(15, 23, 42, 0.96);
+  --surface: rgba(15, 23, 42, 0.97);
   --card: #1e293b;
   --ink: #f8fafc;
   --muted: #94a3b8;
@@ -44,6 +44,7 @@ body {
               radial-gradient(at 100% 0%, #bae6fd 0px, transparent 50%),
               radial-gradient(at 100% 100%, #bbf7d0 0px, transparent 50%),
               radial-gradient(at 0% 100%, #fde68a 0px, transparent 50%), var(--bg);
+  transition: background 0.4s ease, color 0.3s ease;
 }
 :root.dark body {
   background: radial-gradient(at 0% 0%, #1e293b 0px, transparent 55%),
@@ -62,6 +63,7 @@ body {
   box-shadow: var(--shadow);
   padding: 16px 20px 12px;
   zoom: var(--ui-scale);
+  transition: background 0.35s ease, border-color 0.35s ease;
 }
 .top-bar {
   display: flex; align-items: center; justify-content: space-between;
@@ -90,12 +92,18 @@ body {
   position: relative; width: 34px; height: 34px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
+.icon-btn:hover { border-color: var(--primary); color: var(--primary); }
 .icon-btn.pending { border-color: #f59e0b; color: #d97706; }
-.icon-btn.spin svg { animation: spin 0.8s linear infinite; }
+.icon-btn.spin .sync-arrows {
+  animation: spin 0.8s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 .sync-badge {
-  position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+  position: absolute; top: -6px; right: -6px; min-width: 15px; height: 15px; padding: 0 3px;
   border-radius: 999px; background: #ea580c; color: #fff; font-size: 9px; font-weight: 800;
   display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--card);
 }
@@ -103,12 +111,29 @@ body {
 .icon-sun { display: none; }
 :root.dark .icon-moon { display: none; }
 :root.dark .icon-sun { display: block; }
+.theme-anim { animation: themePop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes themePop {
+  0% { transform: scale(0.75) rotate(-35deg); }
+  60% { transform: scale(1.15) rotate(12deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+.btn-wave { animation: btnWave 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important; }
+@keyframes btnWave {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.92) translateY(-2px); box-shadow: 0 0 0 6px rgba(234, 88, 12, 0.22); }
+  70% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
 .meta-strip {
   display: flex; align-items: center; justify-content: space-between;
   padding: 9px 14px; margin-bottom: 12px; border-radius: 14px;
   background: var(--card); border: 1px solid var(--line);
 }
-.date-pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--pill); border: 1px solid var(--line); color: var(--ink); }
+.date-pill {
+  font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+  background: var(--pill); border: 1px solid var(--line); color: var(--ink);
+  letter-spacing: 0.2px;
+}
 .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
 .kpi-card {
   background: var(--card); border: 1px solid var(--line); border-radius: 15px;
@@ -129,13 +154,31 @@ body {
   background: var(--card); border: 1px solid var(--line); border-radius: 18px;
   padding: 14px; display: flex; flex-direction: column; min-width: 0;
 }
-.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-.panel-head h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15.5px; font-weight: 800; }
-.panel-head p { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
-.field { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 12.5px; font-weight: 600; outline: none; }
-.btn-primary { padding: 8px 14px; border-radius: 10px; border: none; background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
-.btn-outline { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
-.btn-danger { padding: 8px 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; cursor: pointer; }
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; margin-bottom: 8px; flex-wrap: wrap;
+}
+.panel-head h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15.5px; font-weight: 800; white-space: nowrap; }
+.panel-head p { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; white-space: nowrap; }
+.filter-toolbar {
+  display: flex; align-items: center; gap: 6px;
+  flex-wrap: wrap; margin-bottom: 10px;
+}
+.filter-strip { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.filter-pill {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink); font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.filter-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
+:root.dark .filter-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.report-controls {
+  display: inline-flex; align-items: center; gap: 6px;
+  flex-wrap: nowrap; margin-left: auto;
+}
+.field { padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 11.5px; font-weight: 600; outline: none; height: 31px; }
+.btn-primary { padding: 6px 12px; height: 31px; border-radius: 10px; border: none; background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-outline { padding: 6px 10px; height: 31px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.btn-danger { padding: 8px 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .table-wrap { flex: 1; border: 1px solid var(--line); border-radius: 14px; overflow: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 thead th { position: sticky; top: 0; background: var(--soft); padding: 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 10.5px; text-transform: uppercase; }
@@ -145,10 +188,8 @@ tbody tr:hover { background: var(--soft); }
 .feed-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
 .feed-name { font-size: 12.5px; font-weight: 700; }
 .feed-sub { font-size: 10.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
-.feed-right { display: flex; align-items: center; gap: 8px; }
-.feed-meta { text-align: right; }
+.feed-right { text-align: right; }
 .feed-time { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
-.del-btn { width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
 .badge { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
 .badge.working { background: #dcfce7; color: #15803d; }
 .badge.break { background: #fef3c7; color: #b45309; }
@@ -184,12 +225,26 @@ tbody tr:hover { background: var(--soft); }
     </div>
     <div class="header-actions">
       <div class="zoom-control" title="Adjust View Size">
-        <button type="button" class="zoom-btn" id="zoomOutBtn">−</button>
+        <button type="button" class="zoom-btn" id="zoomOutBtn">-</button>
         <span class="zoom-val" id="zoomValBtn">100%</span>
         <button type="button" class="zoom-btn" id="zoomInBtn">+</button>
       </div>
-      <button type="button" class="icon-btn" id="syncPill" title="Sync Queue">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path><polyline points="21 3 21 8 16 8"></polyline></svg>
+      <button type="button" class="icon-btn" id="openStaffBtn" title="Master Staff">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle></svg>
+      </button>
+      <button type="button" class="icon-btn" id="openSettingsBtn" title="Settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+      </button>
+      <button type="button" class="icon-btn" id="syncPill" title="Cloud Sync">
+        <svg width="20" height="18" viewBox="0 0 28 24" fill="none">
+          <path d="M8.5 19H20.5C23.5376 19 26 16.5376 26 13.5C26 10.6787 23.8759 8.35361 21.1371 8.0378C20.303 4.58585 17.1951 2 13.5 2C9.35786 2 6 5.35786 6 9.5C6 9.75479 6.01271 10.0066 6.03753 10.2547C3.73361 10.7429 2 12.7873 2 15.2353C2 17.3145 3.6855 19 5.76471 19H8.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+          <g class="sync-arrows" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11.2 11.4A3.2 3.2 0 0 1 16.7 10.2"/>
+            <polyline points="17.1 8.3 16.8 10.5 14.6 10.4"/>
+            <path d="M16.8 13.6A3.2 3.2 0 0 1 11.3 14.8"/>
+            <polyline points="10.9 16.7 11.2 14.5 13.4 14.6"/>
+          </g>
+        </svg>
         <span class="sync-badge" id="syncCount"></span>
       </button>
       <button type="button" class="icon-btn" id="darkModeBtn" title="Toggle Theme">
@@ -200,17 +255,15 @@ tbody tr:hover { background: var(--soft); }
   </header>
 
   <div class="meta-strip">
-    <div style="display:flex;align-items:center;gap:10px;">
+    <div style="display:flex;align-items:center;gap:8px;">
       <strong style="font-size:12px;">FACTORY TIMING:</strong>
       <span id="desktopTimingText" style="font-size:12px;font-weight:700;">09:00 AM to 06:00 PM</span>
-      <button type="button" class="btn-outline" id="openStaffBtn">Staff</button>
-      <button type="button" class="btn-outline" id="openSettingsBtn">Settings</button>
     </div>
-    <span class="date-pill" id="desktopDatePill">Today</span>
+    <span class="date-pill" id="desktopDatePill">28-Dec-2026</span>
   </div>
 
   <div class="kpi-grid">
-    <button type="button" class="kpi-card total" data-kpi="total"><div class="kpi-lbl">Total Staff</div><div class="kpi-val" id="dTotal">0</div><div class="kpi-sub" id="dSections">0 Sections</div></button>
+    <button type="button" class="kpi-card total" data-kpi="total"><div class="kpi-lbl">Total Staff</div><div class="kpi-val" id="dTotal">0</div><div class="kpi-sub" id="dSections">0 Departments</div></button>
     <button type="button" class="kpi-card working" data-kpi="working"><div class="kpi-lbl">Working</div><div class="kpi-val" id="dWorking" style="color:#16a34a;">0</div><div class="kpi-sub">On floor now</div></button>
     <button type="button" class="kpi-card break" data-kpi="break"><div class="kpi-lbl">On Break</div><div class="kpi-val" id="dBreak" style="color:#d97706;">0</div><div class="kpi-sub">Tea / Lunch</div></button>
     <button type="button" class="kpi-card out" data-kpi="out"><div class="kpi-lbl">Clocked Out</div><div class="kpi-val" id="dOut" style="color:#2563eb;">0</div><div class="kpi-sub">Shift done</div></button>
@@ -221,14 +274,28 @@ tbody tr:hover { background: var(--soft); }
   <div class="desktop-split">
     <section class="panel">
       <div class="panel-head">
-        <div><h2>Attendance Report</h2><p>Daily employee attendance records</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="text" class="field" id="searchInput" placeholder="Search Name, ID, Dept..." style="width:190px;" />
-          <input type="date" class="field" id="dateFilter" />
-          <button type="button" class="btn-outline" id="exportCsvBtn">Export CSV</button>
-          <button type="button" class="btn-primary" id="printBtn">Print</button>
+        <div>
+          <h2>Attendance Report</h2>
+          <p>Daily employee attendance records</p>
         </div>
       </div>
+
+      <div class="filter-toolbar">
+        <div class="filter-strip" id="reportFilterStrip">
+          <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill" data-filter="working">Working</button>
+          <button type="button" class="filter-pill" data-filter="break">On Break</button>
+          <button type="button" class="filter-pill" data-filter="out">Clocked Out</button>
+          <button type="button" class="filter-pill" data-filter="absent">Absent</button>
+          <button type="button" class="filter-pill" data-filter="late">Late In</button>
+          <button type="button" class="filter-pill" data-filter="gateout">Gate Out</button>
+        </div>
+        <div class="report-controls">
+          <input type="text" class="field" id="searchInput" placeholder="Search Name, ID, Dept..." style="width:185px;" />
+          <input type="date" class="field" id="dateFilter" value="2026-12-28" style="width:142px;" />
+        </div>
+      </div>
+
       <div class="table-wrap">
         <table>
           <thead><tr><th>QR / EMP ID</th><th>Date</th><th>Employee Name</th><th>Department</th><th>Action</th><th>Timestamp</th><th>Exit Reason</th></tr></thead>
@@ -240,7 +307,7 @@ tbody tr:hover { background: var(--soft); }
     <section class="panel">
       <div class="panel-head">
         <h2>Recent QR Punches</h2>
-        <span class="date-pill" id="punchCountPill">0 aaj</span>
+        <span class="date-pill" id="punchCountPill">0 Punches</span>
       </div>
       <div class="feed-list" id="feedList"></div>
     </section>
@@ -266,7 +333,7 @@ tbody tr:hover { background: var(--soft); }
         <div class="form-grid">
           <div class="form-group"><label>EMP ID</label><input class="field" id="newEmpId" placeholder="EMP-107" required /></div>
           <div class="form-group"><label>Name</label><input class="field" id="newEmpName" placeholder="Full Name" required /></div>
-          <div class="form-group"><label>Dept</label><input class="field" id="newEmpDept" placeholder="Stitching" required /></div>
+          <div class="form-group"><label>Department</label><input class="field" id="newEmpDept" placeholder="Stitching" required /></div>
           <div class="form-group"><label>Role</label><input class="field" id="newEmpRole" placeholder="Operator" /></div>
         </div>
         <button type="submit" class="btn-primary">+ Add Employee</button>
