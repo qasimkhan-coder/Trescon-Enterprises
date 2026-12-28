@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head> 
+<head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Trescon Enterprises — Desktop Attendance</title>
@@ -138,7 +138,10 @@ body {
 .kpi-card {
   background: var(--card); border: 1px solid var(--line); border-radius: 15px;
   padding: 13px 10px; text-align: center; cursor: pointer; color: var(--ink); position: relative; overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
+.kpi-card:hover { transform: translateY(-1px); border-color: #cbd5e1; }
+.kpi-card.active-kpi { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18); }
 .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
 .kpi-card.total::before { background: #0f172a; }
 .kpi-card.working::before { background: #16a34a; }
@@ -220,7 +223,7 @@ tbody tr:hover { background: var(--soft); }
       <div class="logo">QR</div>
       <div>
         <h1>Trescon Enterprises</h1>
-        <p><span class="live-dot" id="netDot"></span><span id="netText">Online</span><span id="headerTiming">• 09:00 AM - 06:00 PM</span></p>
+        <p><span class="live-dot" id="netDot"></span><span id="netText">Online</span><span id="headerTiming">&bull; 09:00 AM - 06:00 PM</span></p>
       </div>
     </div>
     <div class="header-actions">
@@ -307,7 +310,7 @@ tbody tr:hover { background: var(--soft); }
     <section class="panel">
       <div class="panel-head">
         <h2>Recent QR Punches</h2>
-        <span class="date-pill" id="punchCountPill">0 Punches</span>
+        <span class="date-pill" id="punchCountPill">0 Today</span>
       </div>
       <div class="feed-list" id="feedList"></div>
     </section>
@@ -319,7 +322,7 @@ tbody tr:hover { background: var(--soft); }
 <div class="modal-overlay" id="kpiModal">
   <div class="modal-backdrop" data-close="kpiModal"></div>
   <div class="modal-card">
-    <div class="modal-head"><h3 id="kpiModalTitle">Staff</h3><button type="button" class="m-close" data-close="kpiModal">&times;</button></div>
+    <div class="modal-head"><h3 id="kpiModalTitle">Active Staff</h3><button type="button" class="m-close" data-close="kpiModal">&times;</button></div>
     <div class="modal-body" id="kpiModalBody"></div>
   </div>
 </div>
