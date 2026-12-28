@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Trescon Enterprises — Desktop Attendance</title>
+<meta name="theme-color" content="#ea580c" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --bg: #eef2ff;
+  --surface: rgba(255, 255, 255, 0.94);
+  --card: #ffffff;
+  --ink: #0f172a;
+  --muted: #64748b;
+  --line: #e2e8f0;
+  --soft: #f8fafc;
+  --pill: #f1f5f9;
+  --primary: #ea580c;
+  --shadow: 0 22px 50px rgba(15, 23, 42, 0.14);
+  --ui-scale: 1;
+}
+:root.dark {
+  --bg: #020617;
+  --surface: rgba(15, 23, 42, 0.96);
+  --card: #1e293b;
+  --ink: #f8fafc;
+  --muted: #94a3b8;
+  --line: #334155;
+  --soft: #0f172a;
+  --pill: #1e293b;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'DM Sans', sans-serif; }
+body {
+  min-height: 100vh;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  color: var(--ink);
+  background: radial-gradient(at 0% 0%, #fed7aa 0px, transparent 50%),
+              radial-gradient(at 100% 0%, #bae6fd 0px, transparent 50%),
+              radial-gradient(at 100% 100%, #bbf7d0 0px, transparent 50%),
+              radial-gradient(at 0% 100%, #fde68a 0px, transparent 50%), var(--bg);
+}
+:root.dark body {
+  background: radial-gradient(at 0% 0%, #1e293b 0px, transparent 55%),
+              radial-gradient(at 100% 0%, #0f172a 0px, transparent 55%), #020617;
+}
+.app-shell {
+  width: 100%;
+  flex: 1;
+  min-height: calc(100vh - 20px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  backdrop-filter: blur(20px);
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: var(--shadow);
+  padding: 16px 20px 12px;
+  zoom: var(--ui-scale);
+}
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo {
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 13px;
+  display: flex; align-items: center; justify-content: center;
+}
+.brand h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 800; }
+.brand p { font-size: 11.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; display: inline-block; }
+.live-dot.offline { background: #dc2626; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.zoom-control {
+  display: inline-flex; align-items: center; border: 1px solid var(--line);
+  background: var(--card); border-radius: 10px; overflow: hidden; height: 34px;
+}
+.zoom-btn { width: 28px; height: 100%; border: none; background: transparent; color: var(--ink); font-size: 15px; font-weight: 800; cursor: pointer; }
+.zoom-btn:hover { background: var(--soft); color: var(--primary); }
+.zoom-val { padding: 0 7px; font-size: 11px; font-weight: 800; color: var(--muted); border-left: 1px solid var(--line); border-right: 1px solid var(--line); height: 100%; display: inline-flex; align-items: center; cursor: pointer; }
+.icon-btn {
+  position: relative; width: 34px; height: 34px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.icon-btn.pending { border-color: #f59e0b; color: #d97706; }
+.icon-btn.spin svg { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sync-badge {
+  position: absolute; top: -4px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px;
+  border-radius: 999px; background: #ea580c; color: #fff; font-size: 9px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--card);
+}
+.sync-badge:empty { display: none; }
+.icon-sun { display: none; }
+:root.dark .icon-moon { display: none; }
+:root.dark .icon-sun { display: block; }
+.meta-strip {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 14px; margin-bottom: 12px; border-radius: 14px;
+  background: var(--card); border: 1px solid var(--line);
+}
+.date-pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--pill); border: 1px solid var(--line); color: var(--ink); }
+.kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
+.kpi-card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 15px;
+  padding: 13px 10px; text-align: center; cursor: pointer; color: var(--ink); position: relative; overflow: hidden;
+}
+.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
+.kpi-card.total::before { background: #0f172a; }
+.kpi-card.working::before { background: #16a34a; }
+.kpi-card.break::before { background: #f59e0b; }
+.kpi-card.out::before { background: #2563eb; }
+.kpi-card.absent::before { background: #ef4444; }
+.kpi-card.late::before { background: #f97316; }
+.kpi-lbl { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+.kpi-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 27px; font-weight: 800; margin: 3px 0; }
+.kpi-sub { font-size: 10px; color: var(--muted); font-weight: 600; }
+.desktop-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: stretch; }
+.panel {
+  background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px; display: flex; flex-direction: column; min-width: 0;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.panel-head h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15.5px; font-weight: 800; }
+.panel-head p { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.field { padding: 8px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 12.5px; font-weight: 600; outline: none; }
+.btn-primary { padding: 8px 14px; border-radius: 10px; border: none; background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-outline { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-danger { padding: 8px 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; cursor: pointer; }
+.table-wrap { flex: 1; border: 1px solid var(--line); border-radius: 14px; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+thead th { position: sticky; top: 0; background: var(--soft); padding: 10px; text-align: left; border-bottom: 1px solid var(--line); font-size: 10.5px; text-transform: uppercase; }
+tbody td { padding: 9px 10px; border-bottom: 1px solid var(--line); font-weight: 700; white-space: nowrap; }
+tbody tr:hover { background: var(--soft); }
+.feed-list { flex: 1; display: flex; flex-direction: column; gap: 7px; overflow-y: auto; }
+.feed-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
+.feed-name { font-size: 12.5px; font-weight: 700; }
+.feed-sub { font-size: 10.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.feed-right { display: flex; align-items: center; gap: 8px; }
+.feed-meta { text-align: right; }
+.feed-time { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+.del-btn { width: 22px; height: 22px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
+.badge { display: inline-flex; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; }
+.badge.working { background: #dcfce7; color: #15803d; }
+.badge.break { background: #fef3c7; color: #b45309; }
+.badge.out { background: #dbeafe; color: #1d4ed8; }
+.badge.absent { background: #fee2e2; color: #b91c1c; }
+.badge.gate-p { background: #ffe4e6; color: #be123c; }
+.badge.gate-f { background: #ccfbf1; color: #0f766e; }
+.footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.heart { color: #e11d48; }
+.modal-overlay { position: fixed; inset: 0; z-index: 300; display: none; align-items: center; justify-content: center; padding: 14px; }
+.modal-overlay.open { display: flex; }
+.modal-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.58); }
+.modal-card { position: relative; z-index: 1; width: 100%; max-width: 500px; max-height: 85vh; display: flex; flex-direction: column; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; border-bottom: 1px solid var(--line); background: var(--soft); }
+.m-close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 18px; cursor: pointer; }
+.modal-body { padding: 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.m-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form-group label { display: block; font-size: 10.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(16px); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 400; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="top-bar">
+    <div class="brand">
+      <div class="logo">QR</div>
+      <div>
+        <h1>Trescon Enterprises</h1>
+        <p><span class="live-dot" id="netDot"></span><span id="netText">Online</span><span id="headerTiming">• 09:00 AM - 06:00 PM</span></p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <div class="zoom-control" title="Adjust View Size">
+        <button type="button" class="zoom-btn" id="zoomOutBtn">−</button>
+        <span class="zoom-val" id="zoomValBtn">100%</span>
+        <button type="button" class="zoom-btn" id="zoomInBtn">+</button>
+      </div>
+      <button type="button" class="icon-btn" id="syncPill" title="Sync Queue">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path><polyline points="21 3 21 8 16 8"></polyline></svg>
+        <span class="sync-badge" id="syncCount"></span>
+      </button>
+      <button type="button" class="icon-btn" id="darkModeBtn" title="Toggle Theme">
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="meta-strip">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <strong style="font-size:12px;">FACTORY TIMING:</strong>
+      <span id="desktopTimingText" style="font-size:12px;font-weight:700;">09:00 AM to 06:00 PM</span>
+      <button type="button" class="btn-outline" id="openStaffBtn">Staff</button>
+      <button type="button" class="btn-outline" id="openSettingsBtn">Settings</button>
+    </div>
+    <span class="date-pill" id="desktopDatePill">Today</span>
+  </div>
+
+  <div class="kpi-grid">
+    <button type="button" class="kpi-card total" data-kpi="total"><div class="kpi-lbl">Total Staff</div><div class="kpi-val" id="dTotal">0</div><div class="kpi-sub" id="dSections">0 Sections</div></button>
+    <button type="button" class="kpi-card working" data-kpi="working"><div class="kpi-lbl">Working</div><div class="kpi-val" id="dWorking" style="color:#16a34a;">0</div><div class="kpi-sub">On floor now</div></button>
+    <button type="button" class="kpi-card break" data-kpi="break"><div class="kpi-lbl">On Break</div><div class="kpi-val" id="dBreak" style="color:#d97706;">0</div><div class="kpi-sub">Tea / Lunch</div></button>
+    <button type="button" class="kpi-card out" data-kpi="out"><div class="kpi-lbl">Clocked Out</div><div class="kpi-val" id="dOut" style="color:#2563eb;">0</div><div class="kpi-sub">Shift done</div></button>
+    <button type="button" class="kpi-card absent" data-kpi="absent"><div class="kpi-lbl">Absent</div><div class="kpi-val" id="dAbsent" style="color:#dc2626;">0</div><div class="kpi-sub">Not arrived</div></button>
+    <button type="button" class="kpi-card late" data-kpi="late"><div class="kpi-lbl">Late In</div><div class="kpi-val" id="dLate" style="color:#ea580c;">0</div><div class="kpi-sub">Late arrivals</div></button>
+  </div>
+
+  <div class="desktop-split">
+    <section class="panel">
+      <div class="panel-head">
+        <div><h2>Attendance Report</h2><p>Daily employee attendance records</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" class="field" id="searchInput" placeholder="Search Name, ID, Dept..." style="width:190px;" />
+          <input type="date" class="field" id="dateFilter" />
+          <button type="button" class="btn-outline" id="exportCsvBtn">Export CSV</button>
+          <button type="button" class="btn-primary" id="printBtn">Print</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>QR / EMP ID</th><th>Date</th><th>Employee Name</th><th>Department</th><th>Action</th><th>Timestamp</th><th>Exit Reason</th></tr></thead>
+          <tbody id="reportTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Recent QR Punches</h2>
+        <span class="date-pill" id="punchCountPill">0 aaj</span>
+      </div>
+      <div class="feed-list" id="feedList"></div>
+    </section>
+  </div>
+
+  <footer class="footer">Made with <span class="heart">&hearts;</span> by Qasim Abdulhaq Khan</footer>
+</div>
+
+<div class="modal-overlay" id="kpiModal">
+  <div class="modal-backdrop" data-close="kpiModal"></div>
+  <div class="modal-card">
+    <div class="modal-head"><h3 id="kpiModalTitle">Staff</h3><button type="button" class="m-close" data-close="kpiModal">&times;</button></div>
+    <div class="modal-body" id="kpiModalBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="staffModal">
+  <div class="modal-backdrop" data-close="staffModal"></div>
+  <div class="modal-card">
+    <div class="modal-head"><h3>Master Staff</h3><button type="button" class="m-close" data-close="staffModal">&times;</button></div>
+    <div class="modal-body">
+      <form id="addStaffForm" style="display:flex;flex-direction:column;gap:8px;">
+        <div class="form-grid">
+          <div class="form-group"><label>EMP ID</label><input class="field" id="newEmpId" placeholder="EMP-107" required /></div>
+          <div class="form-group"><label>Name</label><input class="field" id="newEmpName" placeholder="Full Name" required /></div>
+          <div class="form-group"><label>Dept</label><input class="field" id="newEmpDept" placeholder="Stitching" required /></div>
+          <div class="form-group"><label>Role</label><input class="field" id="newEmpRole" placeholder="Operator" /></div>
+        </div>
+        <button type="submit" class="btn-primary">+ Add Employee</button>
+      </form>
+      <div id="staffListContainer" style="display:flex;flex-direction:column;gap:6px;"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settingsModal">
+  <div class="modal-backdrop" data-close="settingsModal"></div>
+  <div class="modal-card">
+    <div class="modal-head"><h3>Settings</h3><button type="button" class="m-close" data-close="settingsModal">&times;</button></div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group"><label>Clock In Time</label><input type="time" class="field" id="shiftStartInput" value="09:00" /></div>
+        <div class="form-group"><label>Clock Out Time</label><input type="time" class="field" id="shiftEndInput" value="18:00" /></div>
+      </div>
+      <div class="form-group"><label>Apps Script URL</label><input type="url" class="field" id="scriptUrlInput" /></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-primary" id="saveSettingsBtn">Save</button>
+        <button type="button" class="btn-outline" id="manualSyncBtn">Sync Queue</button>
+        <button type="button" class="btn-danger" id="resetDemoBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toastMsg"></div>
+<script src="./app.js"></script>
+</body>
+</html>
