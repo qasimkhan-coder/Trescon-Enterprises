@@ -27,6 +27,17 @@
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
+  function parseDateToISO(val) {
+    if (!val) return todayISO();
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    const months = { jan:'01', feb:'02', mar:'03', apr:'04', may:'05', jun:'06', jul:'07', aug:'08', sep:'09', oct:'10', nov:'11', dec:'12' };
+    const m = s.match(/^(\d{1,2})[-/\s]([A-Za-z]{3})[-/\s](\d{4})$/);
+    if (m) return `${m[3]}-${months[m[2].toLowerCase()] || '01'}-${m[1].padStart(2, '0')}`;
+    const d = new Date(s);
+    if (!Number.isNaN(d.getTime())) return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return todayISO();
+  }
   function formatDisplayDate(iso) {
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const parts = (iso || todayISO()).split('-');
@@ -75,6 +86,7 @@
   let selectedAction = null;
   let selectedExitReason = 'Personal';
   let activeFilter = 'all';
+  let totalStaffSelected = false;
   let lastRecordedUid = null;
   let html5QrScanner = null;
   let isScanning = false;
@@ -201,7 +213,7 @@
     });
     document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
       const kpi = card.dataset.kpi;
-      const isMatch = (kpi === 'total' && activeFilter === 'all') || (kpi === activeFilter);
+      const isMatch = kpi === 'total' ? totalStaffSelected : (kpi === activeFilter);
       card.classList.toggle('active-kpi', isMatch);
     });
   }
@@ -287,6 +299,53 @@
     }
     syncFilterUI();
     updateNetUI();
+  }
+
+  function normalizeSheetLogs(payload) {
+    const rawRows = Array.isArray(payload) ? payload : (payload && (payload.records || payload.logs || payload.attendance || payload.rows)) || [];
+    if (!Array.isArray(rawRows) || rawRows.length === 0) return null;
+    return rawRows.map((r, idx) => {
+      const empId = normalizeId(r.empId || r['QR / EMP ID'] || r.id || '');
+      const emp = employees.find(e => e.id === empId);
+      const dateIso = parseDateToISO(r.date || r['Date'] || todayISO());
+      const action = String(r.action || r['Action'] || 'Clock In').trim();
+      const timestamp = String(r.timestamp || r['Timestamp'] || '09:00 AM').trim();
+      const lateRaw = String(r.lateIn || r['Late In?'] || '').toUpperCase();
+      return {
+        uid: r.uid || `sheet-${dateIso}-${empId}-${idx}`,
+        empId,
+        date: dateIso,
+        name: String(r.name || r['Employee Name'] || (emp && emp.name) || empId).trim(),
+        dept: String(r.dept || r['Department / Section'] || r.dept || (emp && emp.dept) || 'General').trim(),
+        action,
+        timestamp,
+        time24: String(r.time24 || '').trim(),
+        exitReason: String(r.exitReason || r['Exit Reason'] || '-').trim() || '-',
+        lateIn: lateRaw.includes('LATE') ? 'LATE' : 'On Time',
+        lateMins: Number(r.lateMins || r['Late Minutes'] || 0) || 0
+      };
+    }).filter(row => row.empId);
+  }
+
+  async function pullSheetAttendance(silent = true) {
+    if (!scriptUrl || !navigator.onLine) return;
+    try {
+      const sep = scriptUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${scriptUrl}${sep}action=attendance&t=${Date.now()}`, { cache: 'no-store' });
+      const text = await res.text();
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) { return; }
+      const parsed = normalizeSheetLogs(data);
+      if (!parsed || parsed.length === 0) return;
+      const queuedIds = new Set(offlineQueue.map(q => q.uid));
+      const localPending = logs.filter(l => queuedIds.has(l.uid));
+      logs = [...localPending, ...parsed.reverse()];
+      saveState();
+      renderAll();
+      if (!silent) showToast('Live sheet synced');
+    } catch (e) {
+      if (!silent) showToast('Sheet read unavailable');
+    }
   }
 
   function recordPunch(rawId) {
@@ -384,7 +443,7 @@
     if (forceAnimate) triggerScreenButtonWave();
     const btn = $('syncPill');
     if (btn) btn.classList.add('spin');
-    if (isSyncing || !scriptUrl || !navigator.onLine || offlineQueue.length === 0) {
+    if (isSyncing || !scriptUrl || !navigator.onLine) {
       setTimeout(() => { if (btn) btn.classList.remove('spin'); }, 650);
       showToast(offlineQueue.length === 0 ? 'Cloud up to date' : 'Offline - queued');
       return;
@@ -392,16 +451,18 @@
     isSyncing = true;
     const batch = offlineQueue.slice();
     try {
-      await fetch(scriptUrl, {
-        method: 'POST', mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ action: 'batchAttendance', records: batch })
-      });
-      const ids = new Set(batch.map(r => r.uid));
-      offlineQueue = offlineQueue.filter(r => !ids.has(r.uid));
-      saveState();
+      if (batch.length > 0) {
+        await fetch(scriptUrl, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'batchAttendance', records: batch })
+        });
+        const ids = new Set(batch.map(r => r.uid));
+        offlineQueue = offlineQueue.filter(r => !ids.has(r.uid));
+        saveState();
+      }
+      await pullSheetAttendance(false);
       renderAll();
-      showToast('Cloud synced');
     } catch (e) {
       showToast('Sync failed');
     }
@@ -452,17 +513,23 @@
   if (dateFilterEl) dateFilterEl.addEventListener('change', renderAll);
 
   document.querySelectorAll('.filter-pill').forEach(pill => {
-    pill.addEventListener('click', () => setActiveFilter(pill.dataset.filter, false));
+    pill.addEventListener('click', () => {
+      totalStaffSelected = false;
+      setActiveFilter(pill.dataset.filter, false);
+    });
   });
 
   document.querySelectorAll('[data-kpi]').forEach(card => {
     card.addEventListener('click', () => {
       const kpi = card.dataset.kpi;
       if (kpi !== 'total') {
+        totalStaffSelected = false;
         setActiveFilter(kpi, true);
         return;
       }
-      setActiveFilter('all', false);
+      totalStaffSelected = !totalStaffSelected;
+      syncFilterUI();
+      if (!totalStaffSelected) return;
       const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
       const statusMap = getStatusMap(d);
       const activeItems = employees
@@ -536,6 +603,10 @@
     el.addEventListener('click', () => {
       const modal = $(el.dataset.close);
       if (modal) modal.classList.remove('open');
+      if (el.dataset.close === 'kpiModal') {
+        totalStaffSelected = false;
+        syncFilterUI();
+      }
     });
   });
 
@@ -555,4 +626,6 @@
   if ($('printBtn')) $('printBtn').addEventListener('click', () => window.print());
 
   renderAll();
+  pullSheetAttendance(true);
+  setInterval(() => pullSheetAttendance(true), 15000);
 })();
