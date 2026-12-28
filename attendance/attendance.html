@@ -26,6 +26,7 @@
   --primary: #ea580c;
   --primary-dark: #c2410c;
   --shadow: 0 22px 50px rgba(15, 23, 42, 0.14);
+  --ui-scale: 1;
 }
 
 .state-input { position: fixed; opacity: 0; pointer-events: none; }
@@ -47,9 +48,9 @@
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'DM Sans', sans-serif; -webkit-tap-highlight-color: transparent; }
 
 .page-bg {
-  min-height: auto;
+  min-height: 100vh;
   color: var(--ink);
-  padding: 6px 6px 4px;
+  padding: 12px;
   background: radial-gradient(at 0% 0%, #fed7aa 0px, transparent 50%),
               radial-gradient(at 100% 0%, #bae6fd 0px, transparent 50%),
               radial-gradient(at 100% 100%, #bbf7d0 0px, transparent 50%),
@@ -58,16 +59,17 @@
 }
 
 .app-shell {
-  max-width: none;
+  max-width: 560px;
   width: 100%;
   margin: 0 auto;
   background: var(--surface);
   backdrop-filter: blur(20px);
-  border-radius: 18px;
+  border-radius: 26px;
   border: 1px solid rgba(255, 255, 255, 0.25);
   box-shadow: var(--shadow);
-  padding: 12px 14px 8px;
+  padding: 18px 16px 16px;
   overflow: hidden;
+  zoom: var(--ui-scale);
 }
 
 .top-bar {
@@ -75,12 +77,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
 }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .logo {
-  width: 42px; height: 42px; border-radius: 13px;
+  width: 44px; height: 44px; border-radius: 14px;
   background: linear-gradient(135deg, #f97316, #ea580c);
   color: #fff; display: flex; align-items: center; justify-content: center;
   box-shadow: 0 8px 18px rgba(234, 88, 12, 0.28); flex-shrink: 0;
@@ -88,15 +90,15 @@
 .brand-text { min-width: 0; }
 .brand h1 {
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: 17px; font-weight: 800; letter-spacing: -0.3px;
+  font-size: 18px; font-weight: 800; letter-spacing: -0.3px;
   line-height: 1.2;
 }
 .brand p {
-  font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px;
+  font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 2px;
   display: flex; align-items: center; gap: 6px;
 }
 
-.header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.header-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; flex-wrap: wrap; }
 .pill-live {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 6px 11px; border-radius: 999px;
@@ -137,6 +139,24 @@
 .icon-btn.spin svg { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+.zoom-control {
+  display: inline-flex; align-items: center;
+  border: 1px solid var(--line); background: var(--card); border-radius: 11px;
+  overflow: hidden; height: 36px; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+}
+.zoom-btn {
+  width: 30px; height: 100%; border: none; background: transparent; color: var(--ink);
+  font-size: 14px; font-weight: 800; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.zoom-btn:hover { background: var(--soft); color: var(--primary); }
+.zoom-val {
+  padding: 0 6px; font-size: 11px; font-weight: 800; color: var(--muted);
+  border-left: 1px solid var(--line); border-right: 1px solid var(--line);
+  height: 100%; display: inline-flex; align-items: center; cursor: pointer;
+  user-select: none;
+}
+
 .sync-badge {
   position: absolute; top: -5px; right: -5px;
   min-width: 17px; height: 17px; padding: 0 4px;
@@ -156,16 +176,16 @@
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  margin-bottom: 10px;
-  border-radius: 13px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 15px;
   background: var(--card);
   border: 1px solid var(--line);
   flex-wrap: wrap;
 }
-.meta-item { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
+.meta-item { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .meta-icon {
-  width: 30px; height: 30px; border-radius: 9px;
+  width: 34px; height: 34px; border-radius: 10px;
   background: var(--pill); color: var(--primary);
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
@@ -176,11 +196,11 @@
   text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted);
 }
 .meta-val {
-  display: block; font-size: 12px; font-weight: 800; color: var(--ink);
+  display: block; font-size: 12.5px; font-weight: 800; color: var(--ink);
   white-space: nowrap;
 }
 .timing-gear-btn {
-  width: 28px; height: 28px; border-radius: 8px;
+  width: 30px; height: 30px; border-radius: 9px;
   border: 1px solid var(--line); background: var(--soft); color: var(--muted);
   display: inline-flex; align-items: center; justify-content: center;
   cursor: pointer; transition: all 0.16s ease;
@@ -191,7 +211,7 @@
 .section-row {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
   font-size: 11px; font-weight: 800; text-transform: uppercase;
-  letter-spacing: 0.6px; color: var(--muted); margin: 0 2px 8px;
+  letter-spacing: 0.6px; color: var(--muted); margin: 0 2px 10px;
 }
 .tag-mini {
   font-size: 10.5px; font-weight: 700; text-transform: none; letter-spacing: 0;
@@ -200,24 +220,18 @@
 }
 
 .kpi-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
 }
 .kpi-card {
   display: block; width: 100%; border: 1px solid var(--line);
   background: var(--card); color: var(--ink);
-  border-radius: 15px; padding: 12px 8px 11px; text-align: center;
+  border-radius: 17px; padding: 14px 10px; text-align: center;
   position: relative; overflow: hidden; cursor: pointer; user-select: none;
   transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
-.kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(15, 23, 42, 0.1);
-  border-color: #cbd5e1;
-}
+.kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgba(15, 23, 42, 0.1); border-color: #cbd5e1; }
 .kpi-card:active { transform: scale(0.97); }
-.kpi-card::before {
-  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3.5px;
-}
+.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3.5px; }
 .kpi-card.total::before { background: #0f172a; }
 .dark .kpi-card.total::before, #darkToggle:checked ~ .page-bg .kpi-card.total::before { background: #94a3b8; }
 .kpi-card.working::before { background: #16a34a; }
@@ -226,38 +240,32 @@
 .kpi-card.absent::before { background: #ef4444; }
 .kpi-card.late::before { background: #f97316; }
 
-.kpi-lbl { font-size: 9.8px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.25px; }
-.kpi-val { display: inline-block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 25px; font-weight: 800; margin: 3px 0 2px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.kpi-sub { font-size: 10px; font-weight: 600; color: var(--muted); }
+.kpi-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.3px; }
+.kpi-val { display: inline-block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 26px; font-weight: 800; margin: 4px 0 2px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi-sub { font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .kpi-card.working .kpi-val { color: #16a34a; }
 .kpi-card.break .kpi-val { color: #d97706; }
 .kpi-card.out .kpi-val { color: #2563eb; }
 .kpi-card.absent .kpi-val { color: #dc2626; }
 .kpi-card.late .kpi-val { color: #ea580c; }
 
-.main-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 0; }
-
-.desktop-split {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-  align-items: start;
-}
+.main-grid { display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 14px; }
+.desktop-split { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
 
 .panel {
   background: var(--card); border: 1px solid var(--line);
-  border-radius: 18px; padding: 12px 14px; min-width: 0;
+  border-radius: 20px; padding: 15px; min-width: 0;
 }
 .panel-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 8px; margin-bottom: 12px; padding-bottom: 9px;
+  gap: 8px; margin-bottom: 14px; padding-bottom: 10px;
   border-bottom: 1px solid var(--line); flex-wrap: wrap;
 }
-.panel-head h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15.5px; font-weight: 800; }
-.panel-head p { font-size: 11px; font-weight: 600; color: var(--muted); margin-top: 2px; }
+.panel-head h2 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 800; }
+.panel-head p { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 2px; }
 
 .field {
-  width: 100%; padding: 9px 12px; border-radius: 11px;
+  width: 100%; padding: 10px 13px; border-radius: 12px;
   border: 1.5px solid var(--line); background: var(--soft); color: var(--ink);
   font-size: 13px; font-weight: 700; outline: none;
   transition: border-color 0.2s ease, background 0.2s ease;
@@ -268,13 +276,12 @@
   display: block; font-size: 10.5px; font-weight: 800; text-transform: uppercase;
   letter-spacing: 0.4px; color: var(--muted); margin-bottom: 8px;
 }
-.action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px; }
+.action-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 .act-card {
   display: flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 11px 8px; border-radius: 12px; cursor: pointer;
+  padding: 12px 8px; border-radius: 12px; cursor: pointer;
   border: 1.5px solid var(--line); background: var(--soft); color: var(--ink);
-  font-size: 12.5px; font-weight: 800; user-select: none;
-  transition: all 0.16s ease;
+  font-size: 12.5px; font-weight: 800; user-select: none; transition: all 0.16s ease;
 }
 .act-card:hover { border-color: #cbd5e1; transform: translateY(-1px); }
 .act-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
@@ -285,21 +292,14 @@
 .act-card.gout .act-dot { background: #e11d48; }
 .act-card.gin .act-dot { background: #0d9488; }
 
-.act-card.in.active { background: #dcfce7; border-color: #16a34a; color: #15803d; box-shadow: 0 4px 12px rgba(22,163,74,0.18); }
-.act-card.out.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; box-shadow: 0 4px 12px rgba(37,99,235,0.18); }
-.act-card.brk.active { background: #fef3c7; border-color: #f59e0b; color: #b45309; box-shadow: 0 4px 12px rgba(245,158,11,0.18); }
-.act-card.brko.active { background: #f3e8ff; border-color: #7c3aed; color: #6d28d9; box-shadow: 0 4px 12px rgba(124,58,237,0.18); }
-.act-card.gout.active { background: #ffe4e6; border-color: #e11d48; color: #be123c; box-shadow: 0 4px 12px rgba(225,29,72,0.18); }
-.act-card.gin.active { background: #ccfbf1; border-color: #0d9488; color: #0f766e; box-shadow: 0 4px 12px rgba(13,148,136,0.18); }
+.act-card.in.active { background: #dcfce7; border-color: #16a34a; color: #15803d; }
+.act-card.out.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+.act-card.brk.active { background: #fef3c7; border-color: #f59e0b; color: #b45309; }
+.act-card.brko.active { background: #f3e8ff; border-color: #7c3aed; color: #6d28d9; }
+.act-card.gout.active { background: #ffe4e6; border-color: #e11d48; color: #be123c; }
+.act-card.gin.active { background: #ccfbf1; border-color: #0d9488; color: #0f766e; }
 
-.reason-box {
-  display: none;
-  margin-bottom: 10px;
-  padding: 10px 12px;
-  border-radius: 13px;
-  background: var(--soft);
-  border: 1.5px solid var(--line);
-}
+.reason-box { display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 13px; background: var(--soft); border: 1.5px solid var(--line); }
 .reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
 .reason-btn {
   padding: 9px 10px; border-radius: 10px; border: 1.5px solid var(--line);
@@ -310,36 +310,24 @@
 .reason-btn.active-factory { background: #dcfce7; border-color: #16a34a; color: #15803d; }
 
 .camera-idle {
-  border-radius: 16px; border: 2px dashed var(--line); background: var(--soft);
-  padding: 20px 14px; text-align: center; margin-bottom: 10px;
+  border-radius: 18px; border: 2px dashed var(--line); background: var(--soft);
+  padding: 24px 16px; text-align: center; margin-bottom: 12px;
 }
 .idle-icon {
-  width: 48px; height: 48px; margin: 0 auto 8px; border-radius: 14px;
+  width: 50px; height: 50px; margin: 0 auto 10px; border-radius: 15px;
   background: var(--pill); color: var(--muted); display: flex; align-items: center; justify-content: center;
 }
 .camera-idle h3 { font-size: 13.5px; font-weight: 800; color: var(--ink); }
-.camera-idle p { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 3px; }
+.camera-idle p { font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 4px; }
 
-.camera-active { display: none; animation: camReveal 0.24s ease; margin-bottom: 10px; }
-@keyframes camReveal {
-  from { opacity: 0; transform: translateY(8px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
+.camera-active { display: none; animation: camReveal 0.24s ease; margin-bottom: 12px; }
+@keyframes camReveal { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
-.scanner-box {
-  position: relative; border-radius: 16px; background: #0f172a; padding: 10px;
-  overflow: hidden; border: 1px solid #334155; margin-bottom: 8px;
-}
-.cam-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
-.cam-live-badge {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12); color: #f8fafc; font-size: 11px; font-weight: 800;
-}
+.scanner-box { position: relative; border-radius: 18px; background: #0f172a; padding: 12px; overflow: hidden; border: 1px solid #334155; margin-bottom: 10px; }
+.cam-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.cam-live-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #f8fafc; font-size: 11px; font-weight: 800; }
 .cam-rec-dot { width: 7px; height: 7px; border-radius: 50%; background: #ef4444; animation: pulse 1.3s ease-out infinite; }
-.btn-stop-cam {
-  padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.25);
-  background: rgba(239, 68, 68, 0.22); color: #fecaca; font-size: 11px; font-weight: 800; cursor: pointer;
-}
+.btn-stop-cam { padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.25); background: rgba(239, 68, 68, 0.22); color: #fecaca; font-size: 11px; font-weight: 800; cursor: pointer; }
 #qr-reader { width: 100% !important; border: none !important; border-radius: 12px; overflow: hidden; background: #020617; }
 #qr-reader video { border-radius: 12px; object-fit: cover; }
 .cam-msg { color: #cbd5e1; font-size: 11.5px; font-weight: 600; text-align: center; margin-top: 8px; min-height: 16px; }
@@ -348,170 +336,106 @@
 
 .btn-primary {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 9px 15px; border-radius: 11px; border: none;
+  padding: 10px 16px; border-radius: 11px; border: none;
   background: linear-gradient(135deg, #f97316, #ea580c);
-  color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer;
-  white-space: nowrap; box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
-  transition: transform 0.14s ease, filter 0.16s ease, box-shadow 0.16s ease;
+  color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.25);
 }
-.btn-primary:hover { filter: brightness(1.05); box-shadow: 0 6px 16px rgba(234, 88, 12, 0.32); }
-.btn-primary:active { transform: scale(0.96); }
-
 .btn-outline {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 8px 13px; border-radius: 11px; border: 1px solid var(--line);
+  padding: 9px 14px; border-radius: 11px; border: 1px solid var(--line);
   background: var(--card); color: var(--ink); font-size: 12px; font-weight: 700;
-  cursor: pointer; white-space: nowrap; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-  transition: all 0.16s ease;
+  cursor: pointer; white-space: nowrap;
 }
-.btn-outline:hover { border-color: #fdba74; color: var(--primary); background: var(--soft); }
-.btn-outline:active { transform: scale(0.96); }
-
 .btn-danger {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  padding: 8px 13px; border-radius: 11px; border: 1px solid #fecaca;
-  background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700;
-  cursor: pointer; white-space: nowrap; transition: all 0.16s ease;
+  padding: 9px 14px; border-radius: 11px; border: 1px solid #fecaca;
+  background: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
-.btn-danger:hover { background: #fecaca; }
 
 .scan-preview-banner {
-  margin-top: 9px; padding: 9px 12px; border-radius: 12px;
+  margin-top: 10px; padding: 11px 12px; border-radius: 12px;
   background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   font-size: 11.5px; font-weight: 700;
 }
 .scan-preview-banner.error { background: #fee2e2; border-color: #fecaca; color: #b91c1c; }
 
-.feed-list {
-  display: flex; flex-direction: column; gap: 6px;
-  max-height: 460px; overflow-y: auto; padding-right: 2px;
-}
+.feed-list { display: flex; flex-direction: column; gap: 7px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
 .feed-item {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 9px 11px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line);
+  padding: 10px 12px; border-radius: 13px; background: var(--soft); border: 1px solid var(--line);
   font-size: 12px; font-weight: 700;
 }
-.feed-item small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; margin-top: 1px; }
+.feed-item small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
 .feed-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; text-align: right; }
 .feed-time { font-size: 10.5px; font-weight: 800; color: var(--muted); white-space: nowrap; text-align: right; margin-top: 2px; }
 
-.report-minimal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.report-minimal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .report-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.report-controls .field { width: auto; min-width: 155px; padding: 8px 11px; font-size: 12.5px; }
-.report-summary-strip {
-  display: flex; flex-wrap: wrap; gap: 6px;
-  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); margin-bottom: 10px;
-}
+.report-controls .field { width: auto; min-width: 155px; padding: 9px 12px; font-size: 12.5px; }
+.report-summary-strip { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); margin-bottom: 12px; }
 .rs-pill {
-  padding: 5px 11px; border-radius: 999px; background: var(--soft);
-  border: 1.5px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 800;
-  cursor: pointer; user-select: none; transition: all 0.16s ease;
+  padding: 6px 12px; border-radius: 999px; background: var(--soft);
+  border: 1.5px solid var(--line); color: var(--ink); font-size: 11px; font-weight: 800; cursor: pointer;
 }
-.rs-pill:hover { border-color: #fb923c; }
 .rs-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 .dark .rs-pill.active, #darkToggle:checked ~ .page-bg .rs-pill.active { background: #ea580c; border-color: #ea580c; }
 
-.table-wrap {
-  border: 1px solid var(--line); border-radius: 14px;
-  max-height: 440px; overflow: auto; background: var(--card); -webkit-overflow-scrolling: touch;
-}
-table { width: 100%; min-width: 740px; border-collapse: collapse; font-size: 12px; }
+.table-wrap { border: 1px solid var(--line); border-radius: 16px; max-height: 420px; overflow: auto; background: var(--card); -webkit-overflow-scrolling: touch; }
+table { width: 100%; min-width: 740px; border-collapse: collapse; font-size: 12.5px; }
 thead th {
   position: sticky; top: 0; z-index: 2; background: var(--soft); color: var(--ink);
   font-size: 10.5px; font-weight: 800; text-transform: uppercase;
-  padding: 10px; text-align: left; border-bottom: 1.5px solid var(--line); white-space: nowrap;
+  padding: 11px 10px; text-align: left; border-bottom: 1.5px solid var(--line); white-space: nowrap;
 }
-tbody td { padding: 9px 10px; height: 40px; border-bottom: 1px solid var(--line); font-weight: 700; white-space: nowrap; }
+tbody td { padding: 10px; height: 42px; border-bottom: 1px solid var(--line); font-weight: 700; white-space: nowrap; }
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--soft); }
 
-.badge {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
-}
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap; }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; }
-.badge.working { background: #dcfce7; color: #15803d; }
-.badge.working::before { background: #16a34a; }
-.badge.break { background: #fef3c7; color: #b45309; }
-.badge.break::before { background: #f59e0b; }
-.badge.out { background: #dbeafe; color: #1d4ed8; }
-.badge.out::before { background: #2563eb; }
-.badge.absent { background: #fee2e2; color: #b91c1c; }
-.badge.absent::before { background: #ef4444; }
-.badge.gate-p { background: #ffe4e6; color: #be123c; }
-.badge.gate-p::before { background: #e11d48; }
-.badge.gate-f { background: #ccfbf1; color: #0f766e; }
-.badge.gate-f::before { background: #0d9488; }
+.badge.working { background: #dcfce7; color: #15803d; } .badge.working::before { background: #16a34a; }
+.badge.break { background: #fef3c7; color: #b45309; } .badge.break::before { background: #f59e0b; }
+.badge.out { background: #dbeafe; color: #1d4ed8; } .badge.out::before { background: #2563eb; }
+.badge.absent { background: #fee2e2; color: #b91c1c; } .badge.absent::before { background: #ef4444; }
+.badge.gate-p { background: #ffe4e6; color: #be123c; } .badge.gate-p::before { background: #e11d48; }
+.badge.gate-f { background: #ccfbf1; color: #0f766e; } .badge.gate-f::before { background: #0d9488; }
 
-.modal-overlay {
-  position: fixed; inset: 0; z-index: 300; display: none;
-  align-items: center; justify-content: center; padding: 14px;
-}
+.modal-overlay { position: fixed; inset: 0; z-index: 300; display: none; align-items: center; justify-content: center; padding: 14px; }
 .modal-overlay.open { display: flex; }
-.modal-backdrop {
-  position: absolute; inset: 0; background: rgba(15, 23, 42, 0.58);
-  backdrop-filter: blur(4px); cursor: pointer;
-}
+.modal-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px); cursor: pointer; }
 .modal-card {
   position: relative; z-index: 1; width: 100%; max-width: 520px; max-height: 86vh;
   display: flex; flex-direction: column; background: var(--card); color: var(--ink);
-  border: 1px solid var(--line); border-radius: 20px;
-  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35); overflow: hidden;
-  animation: modalPop 0.18s ease;
+  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 24px 55px rgba(0, 0, 0, 0.35); overflow: hidden;
 }
-@keyframes modalPop {
-  from { opacity: 0; transform: translateY(12px) scale(0.97); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.modal-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 14px 18px; border-bottom: 1px solid var(--line); background: var(--soft);
-}
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 15px 18px; border-bottom: 1px solid var(--line); background: var(--soft); }
 .modal-head h3 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15.5px; font-weight: 800; }
 .modal-head p { font-size: 11px; color: var(--muted); font-weight: 600; margin-top: 2px; }
-.m-close {
-  width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line);
-  background: var(--card); color: var(--ink); display: flex; align-items: center; justify-content: center;
-  font-size: 19px; font-weight: 700; cursor: pointer; flex-shrink: 0;
-}
+.m-close { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 700; cursor: pointer; flex-shrink: 0; }
 .modal-body { padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; }
-.m-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 10px 12px; border-radius: 13px; background: var(--soft); border: 1px solid var(--line);
-}
+.m-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 13px; background: var(--soft); border: 1px solid var(--line); }
 .m-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.m-avatar {
-  width: 36px; height: 36px; border-radius: 10px;
-  background: linear-gradient(135deg, #ffedd5, #fed7aa); color: #c2410c;
-  font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-}
+.m-avatar { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #ffedd5, #fed7aa); color: #c2410c; font-size: 11.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .m-name { font-size: 13px; font-weight: 800; }
 .m-meta { font-size: 10.8px; color: var(--muted); font-weight: 600; margin-top: 1px; }
 .m-right { text-align: right; flex-shrink: 0; }
 .m-time { display: block; font-size: 10.5px; font-weight: 700; color: var(--muted); margin-top: 3px; }
-.modal-foot {
-  padding: 10px 16px; border-top: 1px solid var(--line); background: var(--soft);
-  display: flex; justify-content: flex-end; gap: 8px;
-}
+.modal-foot { padding: 10px 16px; border-top: 1px solid var(--line); background: var(--soft); display: flex; justify-content: flex-end; gap: 8px; }
 
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .form-group label { display: block; font-size: 10.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
 
 .toast {
-  position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%) translateY(20px);
-  background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px;
+  position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px;
   font-size: 12px; font-weight: 700; box-shadow: 0 12px 26px rgba(0,0,0,0.3);
   opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 400; white-space: nowrap;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-.footer {
-  margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--line);
-  text-align: center; font-size: 11.5px; font-weight: 600; color: var(--muted);
-}
-
-::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.footer { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
 
 .print-only { display: none; }
 @media print {
@@ -532,20 +456,33 @@ tbody tr:hover { background: var(--soft); }
 }
 
 @media (min-width: 900px) {
-  .page-bg { padding: 6px 6px 4px; }
-  .app-shell { padding: 12px 14px 8px; }
-  .kpi-grid { grid-template-columns: repeat(6, 1fr); gap: 8px; }
-  .kpi-card { padding: 12px 8px 11px; }
-  .kpi-val { font-size: 26px; }
+  .page-bg { padding: 10px; display: flex; flex-direction: column; }
+  .app-shell {
+    max-width: none;
+    width: 100%;
+    flex: 1;
+    min-height: calc(100vh - 20px);
+    display: flex;
+    flex-direction: column;
+    border-radius: 22px;
+    padding: 18px 20px 14px;
+  }
+  .kpi-grid { grid-template-columns: repeat(6, 1fr); gap: 11px; }
+  .kpi-card { padding: 16px 10px 14px; }
+  .kpi-val { font-size: 29px; }
   .mobile-only { display: none !important; }
-  .main-grid { grid-template-columns: 1fr; gap: 10px; margin-bottom: 0; }
-  .desktop-split { grid-template-columns: minmax(0, 1fr) 305px; gap: 10px; align-items: start; }
-  .desktop-split > .report-panel { order: 1; }
+  .main-grid { grid-template-columns: 1fr; gap: 14px; margin-bottom: 0; height: 100%; }
+  .desktop-split {
+    flex: 1;
+    grid-template-columns: minmax(0, 1fr) 330px;
+    gap: 14px;
+    align-items: stretch;
+  }
+  .desktop-split > .report-panel { order: 1; display: flex; flex-direction: column; }
   .desktop-split > .main-grid { order: 2; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * { animation: none !important; transition: none !important; }
+  .desktop-split > .main-grid > .panel { flex: 1; display: flex; flex-direction: column; }
+  .feed-list { flex: 1; max-height: none; }
+  .table-wrap { flex: 1; max-height: none; }
 }
 </style>
 </head>
@@ -577,6 +514,11 @@ tbody tr:hover { background: var(--soft); }
           <span class="dot"></span>
           <span id="netStatusText">Online</span>
         </span>
+        <div class="zoom-control" title="Adjust View Size">
+          <button type="button" class="zoom-btn" id="zoomOutBtn" aria-label="Decrease View Size">−</button>
+          <span class="zoom-val" id="zoomValBtn" title="Reset View Size">100%</span>
+          <button type="button" class="zoom-btn" id="zoomInBtn" aria-label="Increase View Size">+</button>
+        </div>
         <button type="button" class="icon-btn" id="syncPill" title="Sync Offline Queue" aria-label="Sync Offline Queue">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"></path>
@@ -646,31 +588,26 @@ tbody tr:hover { background: var(--soft); }
         <div class="kpi-val" id="kpiTotalVal">0</div>
         <div class="kpi-sub" id="kpiDeptSub">0 Sections</div>
       </button>
-
       <button type="button" class="kpi-card working" data-kpi="working">
         <div class="kpi-lbl">Working</div>
         <div class="kpi-val" id="kpiWorkingVal">0</div>
         <div class="kpi-sub">On floor now</div>
       </button>
-
       <button type="button" class="kpi-card break" data-kpi="break">
         <div class="kpi-lbl">On Break</div>
         <div class="kpi-val" id="kpiBreakVal">0</div>
         <div class="kpi-sub">Tea / Lunch</div>
       </button>
-
       <button type="button" class="kpi-card out" data-kpi="out">
         <div class="kpi-lbl">Clocked Out</div>
         <div class="kpi-val" id="kpiOutVal">0</div>
         <div class="kpi-sub">Shift done</div>
       </button>
-
       <button type="button" class="kpi-card absent" data-kpi="absent">
         <div class="kpi-lbl">Absent</div>
         <div class="kpi-val" id="kpiAbsentVal">0</div>
         <div class="kpi-sub">Not arrived</div>
       </button>
-
       <button type="button" class="kpi-card late" data-kpi="late">
         <div class="kpi-lbl">Late In</div>
         <div class="kpi-val" id="kpiLateVal">0</div>
@@ -757,28 +694,14 @@ tbody tr:hover { background: var(--soft); }
       <section class="panel report-panel">
         <div class="report-minimal">
           <div>
-            <h2 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:15.5px;font-weight:800;">Attendance Report</h2>
-            <p style="font-size:11px;font-weight:600;color:var(--muted);margin-top:2px;">Daily employee attendance records</p>
+            <h2 style="font-family:'Plus Jakarta Sans',sans-serif;font-size:16px;font-weight:800;">Attendance Report</h2>
+            <p style="font-size:11.5px;font-weight:600;color:var(--muted);margin-top:2px;">Daily employee attendance records</p>
           </div>
           <div class="report-controls">
             <input type="text" class="field" id="searchInput" placeholder="Search Name, ID, Dept..." />
             <input type="date" class="field" id="dateFilter" />
-            <button type="button" class="btn-outline" id="exportCsvBtn">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
-              </svg>
-              <span>Export CSV</span>
-            </button>
-            <button type="button" class="btn-primary" id="printBtn">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                <rect x="6" y="14" width="12" height="8"></rect>
-              </svg>
-              <span>Print</span>
-            </button>
+            <button type="button" class="btn-outline" id="exportCsvBtn">Export CSV</button>
+            <button type="button" class="btn-primary" id="printBtn">Print</button>
           </div>
         </div>
 
@@ -811,9 +734,7 @@ tbody tr:hover { background: var(--soft); }
       </section>
     </div>
 
-    <div class="footer">
-      Trescon Enterprises — QR Attendance System
-    </div>
+    <div class="footer">Trescon Enterprises — QR Attendance System</div>
   </div>
 </div>
 
@@ -821,16 +742,11 @@ tbody tr:hover { background: var(--soft); }
   <div class="modal-backdrop" data-close="kpiModal"></div>
   <div class="modal-card">
     <div class="modal-head">
-      <div>
-        <h3 id="kpiModalTitle">Staff List</h3>
-        <p id="kpiModalSub">Current live status</p>
-      </div>
+      <div><h3 id="kpiModalTitle">Staff List</h3><p id="kpiModalSub">Current live status</p></div>
       <button type="button" class="m-close" data-close="kpiModal">&times;</button>
     </div>
     <div class="modal-body" id="kpiModalBody"></div>
-    <div class="modal-foot">
-      <button type="button" class="btn-primary" data-close="kpiModal">Done</button>
-    </div>
+    <div class="modal-foot"><button type="button" class="btn-primary" data-close="kpiModal">Done</button></div>
   </div>
 </div>
 
@@ -838,10 +754,7 @@ tbody tr:hover { background: var(--soft); }
   <div class="modal-backdrop" data-close="staffModal"></div>
   <div class="modal-card">
     <div class="modal-head">
-      <div>
-        <h3>Master Employee List</h3>
-        <p>Stored locally on this device</p>
-      </div>
+      <div><h3>Master Employee List</h3><p>Stored locally on this device</p></div>
       <button type="button" class="m-close" data-close="staffModal">&times;</button>
     </div>
     <div class="modal-body">
@@ -866,33 +779,20 @@ tbody tr:hover { background: var(--soft); }
   <div class="modal-backdrop" data-close="settingsModal"></div>
   <div class="modal-card">
     <div class="modal-head">
-      <div>
-        <h3>Sync & Settings</h3>
-        <p>Factory Timing, Google Sheets & Reset</p>
-      </div>
+      <div><h3>Sync & Settings</h3><p>Factory Timing, Google Sheets & Reset</p></div>
       <button type="button" class="m-close" data-close="settingsModal">&times;</button>
     </div>
     <div class="modal-body">
       <div style="background:var(--soft);padding:12px;border-radius:14px;border:1px solid var(--line);">
         <span class="action-lbl" style="margin-bottom:6px;">FACTORY SHIFT TIMING</span>
         <div class="form-grid">
-          <div class="form-group">
-            <label>Clock In Time</label>
-            <input type="time" class="field" id="shiftStartInput" value="09:00" aria-label="Clock In Time" />
-          </div>
-          <div class="form-group">
-            <label>Clock Out Time</label>
-            <input type="time" class="field" id="shiftEndInput" value="18:00" aria-label="Clock Out Time" />
-          </div>
+          <div class="form-group"><label>Clock In Time</label><input type="time" class="field" id="shiftStartInput" value="09:00" /></div>
+          <div class="form-group"><label>Clock Out Time</label><input type="time" class="field" id="shiftEndInput" value="18:00" /></div>
         </div>
       </div>
-
       <div class="form-group">
         <label>Google Apps Script Web App URL</label>
         <input type="url" class="field" id="scriptUrlInput" placeholder="https://script.google.com/macros/s/.../exec" />
-        <p style="font-size:11px;color:var(--muted);margin-top:5px;line-height:1.4;">
-          Online scans sync directly to Google Sheets, while offline scans remain queued until connection is restored.
-        </p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
         <button type="button" class="btn-primary" id="saveSettingsBtn">Save Settings</button>
@@ -915,7 +815,6 @@ tbody tr:hover { background: var(--soft); }
   'use strict';
 
   const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec';
-
   const DEFAULT_EMPLOYEES = [
     { id: 'EMP-101', name: 'Usman Tariq', father: 'Tariq Mahmood', dept: 'Leather Dept', role: 'Senior Leather Cutter', phone: '0300-1112233', status: 'Active' },
     { id: 'EMP-102', name: 'Ali Hassan', father: 'Muhammad Akram', dept: 'Stitching', role: 'Master Stitcher', phone: '0301-2223344', status: 'Active' },
@@ -925,18 +824,25 @@ tbody tr:hover { background: var(--soft); }
     { id: 'EMP-106', name: 'Faisal Mehmood', father: 'Mehmood Ali', dept: 'Quality Control', role: 'QC Inspector', phone: '0305-6667788', status: 'Active' }
   ];
 
+  const KEYS = {
+    EMPLOYEES: 'trescon_qr_employees_v1',
+    LOGS: 'trescon_qr_logs_v1',
+    QUEUE: 'trescon_qr_offline_queue_v1',
+    URL: 'trescon_qr_script_url_v1',
+    DARK: 'trescon_qr_dark_v1',
+    SHIFT: 'trescon_qr_shift_v1',
+    ZOOM: 'trescon_qr_zoom_v1'
+  };
+
   function todayISO() {
     const d = new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
-
   function formatDisplayDate(iso) {
     const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const parts = (iso || todayISO()).split('-');
-    if (parts.length !== 3) return iso;
-    return `${parts[2]}-${months[parseInt(parts[1], 10) - 1]}-${parts[0]}`;
+    const p = (iso || todayISO()).split('-');
+    return p.length === 3 ? `${p[2]}-${months[parseInt(p[1], 10) - 1]}-${p[0]}` : iso;
   }
-
   function formatTime12(dateObj) {
     let h = dateObj.getHours();
     const m = String(dateObj.getMinutes()).padStart(2, '0');
@@ -944,58 +850,37 @@ tbody tr:hover { background: var(--soft); }
     h = h % 12 || 12;
     return `${String(h).padStart(2, '0')}:${m} ${ampm}`;
   }
-
   function hhmmTo12(hhmm) {
     const [hh, mm] = (hhmm || '09:00').split(':').map(Number);
-    const d = new Date();
-    d.setHours(hh || 0, mm || 0, 0, 0);
+    const d = new Date(); d.setHours(hh || 0, mm || 0, 0, 0);
     return formatTime12(d);
   }
-
   function hhmmToMins(hhmm, fallback) {
-    const parts = (hhmm || '').split(':').map(Number);
-    if (parts.length !== 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) return fallback;
-    return parts[0] * 60 + parts[1];
+    const p = (hhmm || '').split(':').map(Number);
+    return (p.length === 2 && !Number.isNaN(p[0]) && !Number.isNaN(p[1])) ? p[0] * 60 + p[1] : fallback;
   }
-
   function normalizeId(raw) {
     const id = String(raw || '').trim().toUpperCase();
     return /^\d+$/.test(id) ? 'EMP-' + id.padStart(3, '0') : id;
   }
-
   function seedLogs() {
     const d = todayISO();
     return [
-      { uid: 'seed-1', empId: 'EMP-103', date: d, name: 'Bilal Ahmed', dept: 'Cutting', action: 'Clock In', timestamp: '09:12 AM', exitReason: '-', deductionStatus: '-', lateIn: 'LATE', lateMins: 12, overtimeMins: 0, mode: 'Online', notes: 'Arrived 12 mins late' },
-      { uid: 'seed-2', empId: 'EMP-102', date: d, name: 'Ali Hassan', dept: 'Stitching', action: 'Gate Out', timestamp: '11:15 AM', exitReason: 'Personal', deductionStatus: 'Time Deducted', lateIn: 'On Time', lateMins: 0, overtimeMins: 0, mode: 'Online', notes: 'Personal errand' },
-      { uid: 'seed-3', empId: 'EMP-101', date: d, name: 'Usman Tariq', dept: 'Leather Dept', action: 'Break', timestamp: '01:12 PM', exitReason: '-', deductionStatus: '-', lateIn: 'On Time', lateMins: 0, overtimeMins: 0, mode: 'Offline Sync', notes: 'Lunch break' }
+      { uid: 'seed-1', empId: 'EMP-103', date: d, name: 'Bilal Ahmed', dept: 'Cutting', action: 'Clock In', timestamp: '09:12 AM', exitReason: '-', deductionStatus: '-', lateIn: 'LATE', lateMins: 12, overtimeMins: 0, mode: 'Online', notes: '' },
+      { uid: 'seed-2', empId: 'EMP-102', date: d, name: 'Ali Hassan', dept: 'Stitching', action: 'Gate Out', timestamp: '11:15 AM', exitReason: 'Personal', deductionStatus: 'Time Deducted', lateIn: 'On Time', lateMins: 0, overtimeMins: 0, mode: 'Online', notes: '' },
+      { uid: 'seed-3', empId: 'EMP-101', date: d, name: 'Usman Tariq', dept: 'Leather Dept', action: 'Break', timestamp: '01:12 PM', exitReason: '-', deductionStatus: '-', lateIn: 'On Time', lateMins: 0, overtimeMins: 0, mode: 'Offline Sync', notes: '' }
     ];
   }
-
-  const KEYS = {
-    EMPLOYEES: 'trescon_qr_employees_v1',
-    LOGS: 'trescon_qr_logs_v1',
-    QUEUE: 'trescon_qr_offline_queue_v1',
-    URL: 'trescon_qr_script_url_v1',
-    DARK: 'trescon_qr_dark_v1',
-    SHIFT: 'trescon_qr_shift_v1'
-  };
 
   let employees = JSON.parse(localStorage.getItem(KEYS.EMPLOYEES) || 'null') || DEFAULT_EMPLOYEES.slice();
   let logs = JSON.parse(localStorage.getItem(KEYS.LOGS) || 'null') || seedLogs();
   let offlineQueue = JSON.parse(localStorage.getItem(KEYS.QUEUE) || '[]');
   let scriptUrl = localStorage.getItem(KEYS.URL) || DEFAULT_SCRIPT_URL;
   let shiftTiming = JSON.parse(localStorage.getItem(KEYS.SHIFT) || 'null') || { start: '09:00', end: '18:00' };
+  let uiZoom = parseFloat(localStorage.getItem(KEYS.ZOOM) || '1') || 1;
 
-  let selectedAction = null;
-  let selectedExitReason = 'Personal';
-  let activeFilter = 'all';
-  let html5QrScanner = null;
-  let isScanning = false;
-  let isSyncing = false;
-  let lastScanLock = 0;
-  let lastScannedKey = '';
-  const SCAN_COOLDOWN_MS = 60000;
+  let selectedAction = null, selectedExitReason = 'Personal', activeFilter = 'all';
+  let html5QrScanner = null, isScanning = false, isSyncing = false, lastScanLock = 0, lastScannedKey = '';
 
   function saveState() {
     localStorage.setItem(KEYS.EMPLOYEES, JSON.stringify(employees));
@@ -1003,132 +888,80 @@ tbody tr:hover { background: var(--soft); }
     localStorage.setItem(KEYS.QUEUE, JSON.stringify(offlineQueue));
     localStorage.setItem(KEYS.URL, scriptUrl);
     localStorage.setItem(KEYS.SHIFT, JSON.stringify(shiftTiming));
+    localStorage.setItem(KEYS.ZOOM, String(uiZoom));
   }
 
-  function animateNumber(id, value) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    const oldVal = Number(el.textContent);
-    if (oldVal === value) return;
-    el.textContent = value;
-    const dir = value > oldVal ? 14 : -14;
-    el.animate([
-      { transform: `translateY(${dir}px) scale(0.82)`, opacity: 0.25 },
-      { transform: `translateY(${-dir / 5}px) scale(1.22)`, opacity: 1, offset: 0.65 },
-      { transform: 'none', opacity: 1 }
-    ], { duration: 520, easing: 'ease-out' });
+  function applyZoom() {
+    uiZoom = Math.min(1.25, Math.max(0.85, Number(uiZoom.toFixed(2))));
+    document.documentElement.style.setProperty('--ui-scale', String(uiZoom));
+    document.getElementById('zoomValBtn').textContent = `${Math.round(uiZoom * 100)}%`;
+    saveState();
   }
+  document.getElementById('zoomInBtn').addEventListener('click', () => { uiZoom += 0.05; applyZoom(); });
+  document.getElementById('zoomOutBtn').addEventListener('click', () => { uiZoom -= 0.05; applyZoom(); });
+  document.getElementById('zoomValBtn').addEventListener('click', () => { uiZoom = 1; applyZoom(); });
+  applyZoom();
 
   function applyTheme(dark) {
     document.documentElement.classList.toggle('dark', dark);
-    const toggle = document.getElementById('darkToggle');
-    if (toggle) toggle.checked = dark;
+    const t = document.getElementById('darkToggle');
+    if (t) t.checked = dark;
   }
-
   const darkModeBtn = document.getElementById('darkModeBtn');
   applyTheme(localStorage.getItem(KEYS.DARK) === '1');
   darkModeBtn.addEventListener('click', () => {
     const dark = !document.documentElement.classList.contains('dark');
     localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      applyTheme(dark);
-      return;
-    }
-    const r = darkModeBtn.getBoundingClientRect();
-    const x = r.left + r.width / 2;
-    const y = r.top + r.height / 2;
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-    document.startViewTransition(() => applyTheme(dark)).ready.then(() => {
-      document.documentElement.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: 560, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' }
-      );
-    });
+    applyTheme(dark);
   });
 
   function updateShiftUI() {
     document.getElementById('shiftStartInput').value = shiftTiming.start;
     document.getElementById('shiftEndInput').value = shiftTiming.end;
-    const start12 = hhmmTo12(shiftTiming.start);
-    const end12 = hhmmTo12(shiftTiming.end);
-    document.getElementById('factoryTimingDisplay').textContent = `${start12} to ${end12}`;
-    document.getElementById('kpiLateSub').textContent = `After ${start12}`;
+    const s12 = hhmmTo12(shiftTiming.start), e12 = hhmmTo12(shiftTiming.end);
+    document.getElementById('factoryTimingDisplay').textContent = `${s12} to ${e12}`;
+    document.getElementById('kpiLateSub').textContent = `After ${s12}`;
   }
   updateShiftUI();
 
-  function playFeedback(success = true) {
-    try {
-      if (navigator.vibrate) navigator.vibrate(success ? [80] : [100, 50, 100]);
-      const ctx = new (window.AudioContext || window.webkitAudioContext)();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = success ? 'sine' : 'square';
-      osc.frequency.value = success ? 880 : 280;
-      gain.gain.value = 0.08;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      setTimeout(() => { osc.stop(); ctx.close(); }, success ? 110 : 180);
-    } catch (e) {}
-  }
-
   function showToast(msg) {
     const t = document.getElementById('toastMsg');
-    t.textContent = msg;
-    t.classList.add('show');
+    t.textContent = msg; t.classList.add('show');
     clearTimeout(showToast._timer);
-    showToast._timer = setTimeout(() => t.classList.remove('show'), 2600);
+    showToast._timer = setTimeout(() => t.classList.remove('show'), 2500);
   }
 
   function updateClock() {
     const el = document.getElementById('liveDateTime');
-    if (el) {
-      const now = new Date();
-      el.textContent = `${formatDisplayDate(todayISO())} • ${formatTime12(now)}`;
-    }
+    if (el) el.textContent = `${formatDisplayDate(todayISO())} • ${formatTime12(new Date())}`;
   }
-  updateClock();
-  setInterval(updateClock, 10000);
+  updateClock(); setInterval(updateClock, 10000);
 
   function updateNetworkUI() {
     const online = navigator.onLine;
-    const pill = document.getElementById('netStatusPill');
-    const txt = document.getElementById('netStatusText');
-    pill.classList.toggle('offline', !online);
-    txt.textContent = online ? 'Online' : 'Offline';
-
+    document.getElementById('netStatusPill').classList.toggle('offline', !online);
+    document.getElementById('netStatusText').textContent = online ? 'Online' : 'Offline';
     const syncBtn = document.getElementById('syncPill');
-    const syncCount = document.getElementById('syncCount');
-    const count = offlineQueue.length;
-    syncCount.textContent = count > 0 ? count : '';
-    syncBtn.classList.toggle('pending', count > 0);
+    const c = offlineQueue.length;
+    document.getElementById('syncCount').textContent = c > 0 ? c : '';
+    syncBtn.classList.toggle('pending', c > 0);
   }
-  window.addEventListener('online', () => { updateNetworkUI(); showToast('Back online! Syncing pending records...'); syncOfflineQueue(); });
-  window.addEventListener('offline', () => { updateNetworkUI(); showToast('Offline mode active — scans saved locally'); });
+  window.addEventListener('online', () => { updateNetworkUI(); syncOfflineQueue(); });
+  window.addEventListener('offline', updateNetworkUI);
   updateNetworkUI();
 
   function getEmployeeStatusMap(dateIso) {
     const dayLogs = logs.filter(l => l.date === dateIso);
     const map = {};
-    employees.forEach(emp => {
-      map[emp.id] = { emp, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false, lateMins: 0 };
-    });
+    employees.forEach(emp => { map[emp.id] = { emp, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false, lateMins: 0 }; });
     dayLogs.slice().reverse().forEach(l => {
       if (!map[l.empId]) return;
-      const entry = map[l.empId];
-      entry.lastAction = l.action;
-      entry.lastTime = l.timestamp;
-      if (l.action === 'Clock In' || l.action === 'Break Out' || l.action === 'Gate In') {
-        entry.status = 'working';
-      } else if (l.action === 'Break' || l.action === 'Gate Out') {
-        entry.status = 'break';
-      } else if (l.action === 'Clock Out') {
-        entry.status = 'out';
-      }
-      if (l.action === 'Clock In' && l.lateIn === 'LATE') {
-        entry.isLate = true;
-        entry.lateMins = l.lateMins;
-      }
+      const e = map[l.empId];
+      e.lastAction = l.action; e.lastTime = l.timestamp;
+      if (['Clock In', 'Break Out', 'Gate In'].includes(l.action)) e.status = 'working';
+      else if (['Break', 'Gate Out'].includes(l.action)) e.status = 'break';
+      else if (l.action === 'Clock Out') e.status = 'out';
+      if (l.action === 'Clock In' && l.lateIn === 'LATE') { e.isLate = true; e.lateMins = l.lateMins; }
     });
     return map;
   }
@@ -1137,220 +970,114 @@ tbody tr:hover { background: var(--soft); }
     const minsNow = nowObj.getHours() * 60 + nowObj.getMinutes();
     const shiftStart = hhmmToMins(shiftTiming.start, 540);
     const shiftEnd = hhmmToMins(shiftTiming.end, 1080);
-
-    let deductionStatus = '-';
-    if (action === 'Gate Out') {
-      deductionStatus = exitReason === 'Personal' ? 'Time Deducted' : 'No Deduction';
-    }
-
-    let lateIn = 'On Time';
-    let lateMins = 0;
-    if (action === 'Clock In' && minsNow > shiftStart) {
-      lateIn = 'LATE';
-      lateMins = minsNow - shiftStart;
-    }
-
-    let overtimeMins = 0;
-    if (action === 'Clock Out' && minsNow > shiftEnd) {
-      overtimeMins = minsNow - shiftEnd;
-    }
-
+    const deductionStatus = action === 'Gate Out' ? (exitReason === 'Personal' ? 'Time Deducted' : 'No Deduction') : '-';
+    const lateIn = (action === 'Clock In' && minsNow > shiftStart) ? 'LATE' : 'On Time';
+    const lateMins = lateIn === 'LATE' ? minsNow - shiftStart : 0;
+    const overtimeMins = (action === 'Clock Out' && minsNow > shiftEnd) ? minsNow - shiftEnd : 0;
     return { deductionStatus, lateIn, lateMins, overtimeMins };
   }
 
   const dateFilterEl = document.getElementById('dateFilter');
   dateFilterEl.value = todayISO();
 
-  function renderAll() {
-    const selectedDate = dateFilterEl.value || todayISO();
-    document.getElementById('summaryDateTag').textContent = formatDisplayDate(selectedDate);
-
-    const statusMap = getEmployeeStatusMap(selectedDate);
-    const list = Object.values(statusMap);
-    const depts = new Set(employees.map(e => e.dept));
-
-    animateNumber('kpiTotalVal', employees.length);
-    document.getElementById('kpiDeptSub').textContent = `${depts.size} Sections`;
-    animateNumber('kpiWorkingVal', list.filter(x => x.status === 'working').length);
-    animateNumber('kpiBreakVal', list.filter(x => x.status === 'break').length);
-    animateNumber('kpiOutVal', list.filter(x => x.status === 'out').length);
-    animateNumber('kpiAbsentVal', list.filter(x => x.status === 'absent').length);
-    animateNumber('kpiLateVal', list.filter(x => x.isLate).length);
-
-    renderFeed();
-    renderReportTable(statusMap);
-    updateNetworkUI();
-  }
-
   function badgeClass(action, exitReason) {
-    if (action === 'Clock In' || action === 'Gate In' || action === 'Break Out') return 'working';
+    if (['Clock In', 'Gate In', 'Break Out'].includes(action)) return 'working';
     if (action === 'Break') return 'break';
     if (action === 'Clock Out') return 'out';
     if (action === 'Gate Out') return exitReason === 'Factory Work' ? 'gate-f' : 'gate-p';
     return 'absent';
   }
 
-  function renderFeed() {
+  function renderAll() {
+    const selectedDate = dateFilterEl.value || todayISO();
+    document.getElementById('summaryDateTag').textContent = formatDisplayDate(selectedDate);
+    const statusMap = getEmployeeStatusMap(selectedDate);
+    const list = Object.values(statusMap);
+    const depts = new Set(employees.map(e => e.dept));
+
+    document.getElementById('kpiTotalVal').textContent = employees.length;
+    document.getElementById('kpiDeptSub').textContent = `${depts.size} Sections`;
+    document.getElementById('kpiWorkingVal').textContent = list.filter(x => x.status === 'working').length;
+    document.getElementById('kpiBreakVal').textContent = list.filter(x => x.status === 'break').length;
+    document.getElementById('kpiOutVal').textContent = list.filter(x => x.status === 'out').length;
+    document.getElementById('kpiAbsentVal').textContent = list.filter(x => x.status === 'absent').length;
+    document.getElementById('kpiLateVal').textContent = list.filter(x => x.isLate).length;
+
     const feedEl = document.getElementById('feedList');
     document.getElementById('feedCountTag').textContent = `${logs.length} Punches`;
-    if (logs.length === 0) {
-      feedEl.innerHTML = `<div style="text-align:center;color:var(--muted);padding:20px;font-size:12px;font-weight:700;">No QR scans recorded yet.</div>`;
-      return;
-    }
-    feedEl.innerHTML = logs.slice(0, 10).map(l => {
-      const sub = l.action === 'Gate Out' ? `Gate Out -> ${l.exitReason}` : `${l.empId} • ${l.dept}`;
-      return `
-        <div class="feed-item">
-          <div>${l.name}<small>${sub}</small></div>
-          <div class="feed-right">
-            <div>
-              <span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span>
-              <div class="feed-time">${l.timestamp}</div>
-            </div>
+    feedEl.innerHTML = logs.length === 0
+      ? `<div style="text-align:center;color:var(--muted);padding:20px;font-size:12px;font-weight:700;">No QR scans recorded yet.</div>`
+      : logs.slice(0, 10).map(l => `
+          <div class="feed-item">
+            <div>${l.name}<small>${l.action === 'Gate Out' ? `Gate Out -> ${l.exitReason}` : `${l.empId} • ${l.dept}`}</small></div>
+            <div class="feed-right"><div><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span><div class="feed-time">${l.timestamp}</div></div></div>
           </div>
-        </div>
-      `;
-    }).join('');
-  }
+        `).join('');
 
-  function renderReportTable(statusMap) {
     const tbody = document.getElementById('reportTableBody');
-    const selectedDate = dateFilterEl.value || todayISO();
     const q = document.getElementById('searchInput').value.trim().toLowerCase();
-
     if (activeFilter === 'absent') {
-      const absentees = Object.values(statusMap).filter(x => x.status === 'absent').filter(x =>
-        !q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)
-      );
-      if (absentees.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">No absent employees found.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = absentees.slice(0, 10).map(x => `
-        <tr>
-          <td>${x.emp.id}</td>
-          <td>${formatDisplayDate(selectedDate)}</td>
-          <td>${x.emp.name}</td>
-          <td>${x.emp.dept}</td>
-          <td><span class="badge absent">Absent</span></td>
-          <td>--</td>
-          <td>-</td>
-        </tr>
-      `).join('');
-      return;
+      const absentees = list.filter(x => x.status === 'absent' && (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)));
+      tbody.innerHTML = absentees.length === 0
+        ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">No absent employees found.</td></tr>`
+        : absentees.slice(0, 10).map(x => `<tr><td>${x.emp.id}</td><td>${formatDisplayDate(selectedDate)}</td><td>${x.emp.name}</td><td>${x.emp.dept}</td><td><span class="badge absent">Absent</span></td><td>--</td><td>-</td></tr>`).join('');
+    } else {
+      let rows = logs.filter(l => l.date === selectedDate);
+      if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
+      else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
+      else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
+      else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
+      else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
+      if (q) rows = rows.filter(l => l.empId.toLowerCase().includes(q) || l.name.toLowerCase().includes(q) || l.dept.toLowerCase().includes(q) || l.action.toLowerCase().includes(q));
+      tbody.innerHTML = rows.length === 0
+        ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">No records found for this filter.</td></tr>`
+        : rows.slice(0, 10).map(l => `<tr><td><strong>${l.empId}</strong></td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span></td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('');
     }
-
-    let rows = logs.filter(l => l.date === selectedDate);
-    if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
-    else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
-    else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
-    else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
-    else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
-
-    if (q) {
-      rows = rows.filter(l =>
-        l.empId.toLowerCase().includes(q) ||
-        l.name.toLowerCase().includes(q) ||
-        l.dept.toLowerCase().includes(q) ||
-        l.action.toLowerCase().includes(q)
-      );
-    }
-
-    if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:20px;">No records found for this filter.</td></tr>`;
-      return;
-    }
-
-    tbody.innerHTML = rows.slice(0, 10).map(l => `
-      <tr>
-        <td><strong>${l.empId}</strong></td>
-        <td>${formatDisplayDate(l.date)}</td>
-        <td>${l.name}</td>
-        <td>${l.dept}</td>
-        <td><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span></td>
-        <td>${l.timestamp}</td>
-        <td>${l.exitReason}</td>
-      </tr>
-    `).join('');
+    updateNetworkUI();
   }
 
   function recordPunch(rawId) {
     const cleanId = normalizeId(rawId);
     const banner = document.getElementById('lastScanBanner');
-    const bText = document.getElementById('lastScanText');
-    const bTime = document.getElementById('lastScanTime');
-
-    if (!selectedAction) { showToast('Please select an action button first.'); playFeedback(false); return; }
-    if (!cleanId) { showToast('Please enter an Employee ID (e.g. EMP-101).'); playFeedback(false); return; }
-
+    if (!selectedAction) { showToast('Select an action first.'); return; }
     const emp = employees.find(e => e.id.toUpperCase() === cleanId);
-    if (!emp) {
-      banner.classList.add('error');
-      bText.textContent = `ID "${cleanId}" not found in master list`;
-      bTime.textContent = formatTime12(new Date());
-      playFeedback(false);
-      showToast(`Unknown ID: ${cleanId}`);
-      return;
-    }
-
+    if (!emp) { banner.classList.add('error'); document.getElementById('lastScanText').textContent = `ID "${cleanId}" not found`; return; }
     const now = new Date();
     const exitReason = selectedAction === 'Gate Out' ? selectedExitReason : '-';
     const meta = calculatePunchMeta(selectedAction, exitReason, now);
-    const isOnline = navigator.onLine;
-
     const record = {
-      uid: 'p-' + Date.now() + '-' + Math.floor(Math.random() * 999),
-      empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
+      uid: 'p-' + Date.now(), empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
       action: selectedAction, timestamp: formatTime12(now), exitReason,
-      deductionStatus: meta.deductionStatus, lateIn: meta.lateIn,
-      lateMins: meta.lateMins, overtimeMins: meta.overtimeMins,
-      mode: isOnline ? 'Online' : 'Offline Sync',
-      notes: selectedAction === 'Gate Out' ? `Exit: ${exitReason}` : (meta.lateIn === 'LATE' ? `Late ${meta.lateMins}m` : '')
+      deductionStatus: meta.deductionStatus, lateIn: meta.lateIn, lateMins: meta.lateMins, overtimeMins: meta.overtimeMins,
+      mode: navigator.onLine ? 'Online' : 'Offline Sync', notes: ''
     };
-
     logs.unshift(record);
-    if (!isOnline || scriptUrl) offlineQueue.push(record);
-    saveState();
-    renderAll();
-
+    if (scriptUrl) offlineQueue.push(record);
+    saveState(); renderAll();
     banner.classList.remove('error');
-    bText.innerHTML = `Last Scan: ${emp.name} — <strong>${selectedAction}</strong>${meta.lateIn === 'LATE' ? ` (Late ${meta.lateMins}m)` : ''}`;
-    bTime.textContent = record.timestamp;
-
-    playFeedback(true);
-    showToast(`${emp.name} — ${selectedAction} saved`);
+    document.getElementById('lastScanText').innerHTML = `Last Scan: ${emp.name} — <strong>${selectedAction}</strong>`;
+    document.getElementById('lastScanTime').textContent = record.timestamp;
     document.getElementById('manualQrInput').value = '';
-    if (isOnline && scriptUrl) syncOfflineQueue();
+    if (navigator.onLine && scriptUrl) syncOfflineQueue();
   }
 
   async function startCameraScanner(actionLabel) {
     document.getElementById('cameraIdle').style.display = 'none';
     document.getElementById('cameraActive').style.display = 'block';
     document.getElementById('camModeText').textContent = `Scanning: ${actionLabel}`;
-    const msgEl = document.getElementById('camStatusMsg');
-    msgEl.textContent = 'Starting rear camera...';
-    if (typeof Html5Qrcode === 'undefined') { msgEl.textContent = 'Camera library unavailable offline. Use manual ID entry below.'; return; }
+    if (typeof Html5Qrcode === 'undefined') return;
     try {
       if (!html5QrScanner) html5QrScanner = new Html5Qrcode('qr-reader');
       if (isScanning) return;
-      await html5QrScanner.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 210, height: 210 } },
-        (decodedText) => {
-          const cleanCode = normalizeId(decodedText);
-          const currentKey = `${cleanCode}_${selectedAction || ''}`;
-          const now = Date.now();
-          if (currentKey === lastScannedKey && (now - lastScanLock) < SCAN_COOLDOWN_MS) return;
-          lastScannedKey = currentKey; lastScanLock = now;
-          recordPunch(cleanCode);
-        },
-        () => {}
-      );
+      await html5QrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 210, height: 210 } }, (decodedText) => {
+        const cleanCode = normalizeId(decodedText);
+        const key = `${cleanCode}_${selectedAction || ''}`;
+        if (key === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
+        lastScannedKey = key; lastScanLock = Date.now();
+        recordPunch(cleanCode);
+      }, () => {});
       isScanning = true;
-      msgEl.textContent = 'Point camera at Employee QR Badge (e.g. EMP-101)';
-    } catch (err) {
-      msgEl.textContent = 'Camera access denied or unavailable. Use manual ID entry below.';
-    }
+    } catch (e) {}
   }
 
   async function stopCameraScanner() {
@@ -1363,20 +1090,17 @@ tbody tr:hover { background: var(--soft); }
   }
 
   async function syncOfflineQueue() {
-    if (isSyncing) return;
-    if (!scriptUrl) { showToast('Please configure the Google Apps Script URL in Settings.'); return; }
-    if (!navigator.onLine) { showToast('You are offline. Records will sync when back online.'); return; }
-    if (offlineQueue.length === 0) { showToast('All records are already synced.'); return; }
+    if (isSyncing || !scriptUrl || !navigator.onLine || offlineQueue.length === 0) return;
     isSyncing = true;
     const syncBtn = document.getElementById('syncPill');
     syncBtn.classList.add('spin');
     const batch = offlineQueue.slice();
     try {
       await fetch(scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'batchAttendance', records: batch }) });
-      const sentIds = new Set(batch.map(r => r.uid));
-      offlineQueue = offlineQueue.filter(r => !sentIds.has(r.uid));
-      saveState(); renderAll(); showToast('Records synced to Google Sheets.');
-    } catch (e) { showToast('Sync failed. Will retry automatically.'); }
+      const ids = new Set(batch.map(r => r.uid));
+      offlineQueue = offlineQueue.filter(r => !ids.has(r.uid));
+      saveState(); renderAll(); showToast('Synced');
+    } catch (e) {}
     isSyncing = false; syncBtn.classList.remove('spin'); updateNetworkUI();
   }
 
@@ -1390,40 +1114,19 @@ tbody tr:hover { background: var(--soft); }
       startCameraScanner(action);
     });
   });
-
   document.getElementById('stopCamBtn').addEventListener('click', stopCameraScanner);
-  document.getElementById('reasonPersonalBtn').addEventListener('click', () => {
-    selectedExitReason = 'Personal';
-    document.getElementById('reasonPersonalBtn').className = 'reason-btn active-personal';
-    document.getElementById('reasonFactoryBtn').className = 'reason-btn';
-  });
-  document.getElementById('reasonFactoryBtn').addEventListener('click', () => {
-    selectedExitReason = 'Factory Work';
-    document.getElementById('reasonFactoryBtn').className = 'reason-btn active-factory';
-    document.getElementById('reasonPersonalBtn').className = 'reason-btn';
-  });
-
-  document.getElementById('verifyBtn').addEventListener('click', () => {
-    if (!selectedAction) { selectedAction = 'Clock In'; document.querySelector('.act-card[data-action="Clock In"]').classList.add('active'); }
-    recordPunch(document.getElementById('manualQrInput').value);
-  });
-  document.getElementById('manualQrInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('verifyBtn').click(); });
-
-  document.querySelectorAll('.rs-pill').forEach(p => {
-    p.addEventListener('click', () => {
-      document.querySelectorAll('.rs-pill').forEach(x => x.classList.remove('active'));
-      p.classList.add('active'); activeFilter = p.dataset.filter; renderAll();
-    });
-  });
-
+  document.getElementById('reasonPersonalBtn').addEventListener('click', () => { selectedExitReason = 'Personal'; document.getElementById('reasonPersonalBtn').className = 'reason-btn active-personal'; document.getElementById('reasonFactoryBtn').className = 'reason-btn'; });
+  document.getElementById('reasonFactoryBtn').addEventListener('click', () => { selectedExitReason = 'Factory Work'; document.getElementById('reasonFactoryBtn').className = 'reason-btn active-factory'; document.getElementById('reasonPersonalBtn').className = 'reason-btn'; });
+  document.getElementById('verifyBtn').addEventListener('click', () => { if (!selectedAction) { selectedAction = 'Clock In'; document.querySelector('.act-card[data-action="Clock In"]').classList.add('active'); } recordPunch(document.getElementById('manualQrInput').value); });
+  document.getElementById('manualQrInput').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('verifyBtn').click(); });
+  document.querySelectorAll('.rs-pill').forEach(p => p.addEventListener('click', () => { document.querySelectorAll('.rs-pill').forEach(x => x.classList.remove('active')); p.classList.add('active'); activeFilter = p.dataset.filter; renderAll(); }));
   document.getElementById('searchInput').addEventListener('input', renderAll);
   dateFilterEl.addEventListener('change', renderAll);
 
   document.querySelectorAll('.kpi-card').forEach(card => {
     card.addEventListener('click', () => {
       const type = card.dataset.kpi;
-      const statusMap = getEmployeeStatusMap(dateFilterEl.value || todayISO());
-      const all = Object.values(statusMap);
+      const all = Object.values(getEmployeeStatusMap(dateFilterEl.value || todayISO()));
       let items = all, title = 'Total Staff';
       if (type === 'working') { items = all.filter(x => x.status === 'working'); title = 'Working Now'; }
       else if (type === 'break') { items = all.filter(x => x.status === 'break'); title = 'On Break / Gate Out'; }
@@ -1431,31 +1134,25 @@ tbody tr:hover { background: var(--soft); }
       else if (type === 'absent') { items = all.filter(x => x.status === 'absent'); title = 'Absent Staff'; }
       else if (type === 'late') { items = all.filter(x => x.isLate); title = 'Late Arrivals'; }
       document.getElementById('kpiModalTitle').textContent = title;
-      document.getElementById('kpiModalSub').textContent = `${items.length} employee(s) • ${formatDisplayDate(dateFilterEl.value || todayISO())}`;
-      document.getElementById('kpiModalBody').innerHTML = items.length === 0
-        ? `<div style="text-align:center;color:var(--muted);padding:18px;font-size:12px;font-weight:700;">No employees found in this category.</div>`
-        : items.map(x => {
-            const initials = x.emp.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
-            return `<div class="m-row"><div class="m-left"><div class="m-avatar">${initials}</div><div><div class="m-name">${x.emp.name}</div><div class="m-meta">${x.emp.id} • ${x.emp.dept}</div></div></div><div class="m-right"><span class="badge ${x.status}">${x.lastAction}</span><span class="m-time">${x.lastTime}${x.isLate ? ` • Late ${x.lateMins}m` : ''}</span></div></div>`;
-          }).join('');
+      document.getElementById('kpiModalSub').textContent = `${items.length} employee(s)`;
+      document.getElementById('kpiModalBody').innerHTML = items.map(x => {
+        const ini = x.emp.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase();
+        return `<div class="m-row"><div class="m-left"><div class="m-avatar">${ini}</div><div><div class="m-name">${x.emp.name}</div><div class="m-meta">${x.emp.id} • ${x.emp.dept}</div></div></div><div class="m-right"><span class="badge ${x.status}">${x.lastAction}</span><span class="m-time">${x.lastTime}</span></div></div>`;
+      }).join('');
       document.getElementById('kpiModal').classList.add('open');
     });
   });
 
   function renderStaffModal() {
-    document.getElementById('staffListContainer').innerHTML = employees.map(e => `
-      <div class="m-row"><div class="m-left"><div class="m-avatar">${e.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase()}</div><div><div class="m-name">${e.name} <span style="color:var(--muted);font-size:11px;">(${e.id})</span></div><div class="m-meta">${e.dept} • ${e.role || 'Staff'} • ${e.phone || '-'}</div></div></div><span class="badge working">${e.status}</span></div>
-    `).join('');
+    document.getElementById('staffListContainer').innerHTML = employees.map(e => `<div class="m-row"><div class="m-left"><div class="m-avatar">${e.name.split(' ').map(s => s[0]).slice(0, 2).join('').toUpperCase()}</div><div><div class="m-name">${e.name} (${e.id})</div><div class="m-meta">${e.dept} • ${e.role}</div></div></div><span class="badge working">${e.status}</span></div>`).join('');
   }
   document.getElementById('openStaffBtn').addEventListener('click', () => { renderStaffModal(); document.getElementById('staffModal').classList.add('open'); });
-  document.getElementById('addStaffForm').addEventListener('submit', (e) => {
+  document.getElementById('addStaffForm').addEventListener('submit', e => {
     e.preventDefault();
-    const id = normalizeId(document.getElementById('newEmpId').value);
-    const name = document.getElementById('newEmpName').value.trim();
-    if (!id || !name) return;
-    if (employees.some(x => x.id.toUpperCase() === id)) { showToast('This Employee ID already exists.'); return; }
+    const id = normalizeId(document.getElementById('newEmpId').value), name = document.getElementById('newEmpName').value.trim();
+    if (!id || !name || employees.some(x => x.id.toUpperCase() === id)) return;
     employees.push({ id, name, father: document.getElementById('newEmpFather').value.trim(), dept: document.getElementById('newEmpDept').value.trim(), role: document.getElementById('newEmpRole').value.trim() || 'Operator', phone: document.getElementById('newEmpPhone').value.trim(), status: 'Active' });
-    saveState(); e.target.reset(); renderStaffModal(); renderAll(); showToast(`${name} (${id}) added`);
+    saveState(); e.target.reset(); renderStaffModal(); renderAll();
   });
 
   function openSettingsModal() {
@@ -1466,50 +1163,36 @@ tbody tr:hover { background: var(--soft); }
   }
   document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
   document.getElementById('timingGearBtn').addEventListener('click', openSettingsModal);
-
   document.getElementById('saveSettingsBtn').addEventListener('click', () => {
     shiftTiming.start = document.getElementById('shiftStartInput').value || '09:00';
     shiftTiming.end = document.getElementById('shiftEndInput').value || '18:00';
     scriptUrl = document.getElementById('scriptUrlInput').value.trim() || DEFAULT_SCRIPT_URL;
-    saveState();
-    updateShiftUI();
-    renderAll();
+    saveState(); updateShiftUI(); renderAll();
     document.getElementById('settingsModal').classList.remove('open');
-    showToast('Factory timing & settings saved');
+    showToast('Saved');
   });
-
   document.getElementById('manualSyncBtn').addEventListener('click', syncOfflineQueue);
   document.getElementById('syncPill').addEventListener('click', syncOfflineQueue);
-  document.getElementById('resetDemoBtn').addEventListener('click', () => {
-    employees = DEFAULT_EMPLOYEES.slice(); logs = seedLogs(); offlineQueue = [];
-    saveState(); renderAll(); showToast('Demo data reset');
-  });
-
-  document.querySelectorAll('[data-close]').forEach(el => {
-    el.addEventListener('click', () => { document.getElementById(el.dataset.close).classList.remove('open'); });
-  });
+  document.getElementById('resetDemoBtn').addEventListener('click', () => { employees = DEFAULT_EMPLOYEES.slice(); logs = seedLogs(); offlineQueue = []; saveState(); renderAll(); });
+  document.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', () => document.getElementById(el.dataset.close).classList.remove('open')));
 
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
     const headers = ['QR / EMP ID','Date','Employee Name','Department / Section','Action','Timestamp','Exit Reason'];
-    const csvRows = [headers.join(',')];
-    logs.forEach(l => csvRows.push([l.empId, formatDisplayDate(l.date), l.name, l.dept, l.action, l.timestamp, l.exitReason].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
-    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = `Trescon_Attendance_${todayISO()}.csv`; a.click();
-    URL.revokeObjectURL(url); showToast('CSV downloaded');
+    const csv = [headers.join(',')].concat(logs.map(l => [l.empId, formatDisplayDate(l.date), l.name, l.dept, l.action, l.timestamp, l.exitReason].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' }));
+    a.download = `Trescon_Attendance_${todayISO()}.csv`; a.click();
   });
 
   document.getElementById('printBtn').addEventListener('click', () => {
     const d = dateFilterEl.value || todayISO();
     const rows = logs.filter(l => l.date === d);
-    document.getElementById('printArea').innerHTML = `<h1>Trescon Enterprises — Attendance Report</h1><p>Date: ${formatDisplayDate(d)} | Factory Timing: ${hhmmTo12(shiftTiming.start)} to ${hhmmTo12(shiftTiming.end)} | Total Punches: ${rows.length}</p><table><thead><tr><th>QR / EMP ID</th><th>Date</th><th>Employee Name</th><th>Department / Section</th><th>Action</th><th>Timestamp</th><th>Exit Reason</th></tr></thead><tbody>${rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td>${l.action}</td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('')}</tbody></table>`;
+    document.getElementById('printArea').innerHTML = `<h1>Trescon Enterprises — Attendance Report</h1><p>Date: ${formatDisplayDate(d)} | Timing: ${hhmmTo12(shiftTiming.start)} to ${hhmmTo12(shiftTiming.end)}</p><table><thead><tr><th>EMP ID</th><th>Date</th><th>Name</th><th>Dept</th><th>Action</th><th>Time</th><th>Reason</th></tr></thead><tbody>${rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td>${l.action}</td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('')}</tbody></table>`;
     window.print();
   });
 
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-
   renderAll();
 })();
 </script>
