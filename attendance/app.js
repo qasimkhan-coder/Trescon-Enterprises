@@ -1,5 +1,5 @@
 (() => {
-  'use strict'; 
+  'use strict';
 
   const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec';
   const DEFAULT_EMPLOYEES = [
@@ -31,6 +31,13 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const makeEl = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+
   const isMobileUI = Boolean($('actions') && $('codeInput') && $('banner'));
 
   function todayISO() {
@@ -80,9 +87,9 @@
   function seedLogs() {
     const d = todayISO();
     return [
-      { uid: 's1', empId: 'EMP-104', date: d, name: 'Zainab Bibi', dept: 'Finishing', action: 'Break', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', lateIn: 'On Time', lateMins: 0 },
-      { uid: 's2', empId: 'EMP-101', date: d, name: 'Usman Tariq', dept: 'Leather Dept', action: 'Clock Out', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', lateIn: 'On Time', lateMins: 0 },
-      { uid: 's3', empId: 'EMP-103', date: d, name: 'Bilal Ahmed', dept: 'Cutting', action: 'Clock In', timestamp: '09:12 AM', time24: '09:12', exitReason: '-', lateIn: 'LATE', lateMins: 12 }
+      { uid: 's1', stamp: 1, empId: 'EMP-104', date: d, name: 'Zainab Bibi', dept: 'Finishing', action: 'Break', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', note: '', lateIn: 'On Time', lateMins: 0 },
+      { uid: 's2', stamp: 2, empId: 'EMP-101', date: d, name: 'Usman Tariq', dept: 'Leather Dept', action: 'Clock Out', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', note: '', lateIn: 'On Time', lateMins: 0 },
+      { uid: 's3', stamp: 3, empId: 'EMP-103', date: d, name: 'Bilal Ahmed', dept: 'Cutting', action: 'Clock In', timestamp: '09:12 AM', time24: '09:12', exitReason: '-', note: '', lateIn: 'LATE', lateMins: 12 }
     ];
   }
 
@@ -170,14 +177,14 @@
 
   function triggerScreenButtonWave() {
     const targets = document.querySelectorAll('button, .icon-btn, .zoom-btn, .filter-pill, .kpi-card');
-    targets.forEach((el, idx) => {
-      el.classList.remove('btn-wave');
-      void el.offsetWidth;
-      el.style.animationDelay = `${Math.min(idx * 18, 220)}ms`;
-      el.classList.add('btn-wave');
+    targets.forEach((btn, idx) => {
+      btn.classList.remove('btn-wave');
+      void btn.offsetWidth;
+      btn.style.animationDelay = `${Math.min(idx * 18, 220)}ms`;
+      btn.classList.add('btn-wave');
       setTimeout(() => {
-        el.classList.remove('btn-wave');
-        el.style.animationDelay = '';
+        btn.classList.remove('btn-wave');
+        btn.style.animationDelay = '';
       }, 900);
     });
   }
@@ -285,13 +292,6 @@
     }
   }
 
-  function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-  }
-
   function renderAll() {
     const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
     const label = formatDisplayDate(d);
@@ -332,14 +332,14 @@
           feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>';
         } else {
           feedEl.replaceChildren(...dayLogs.slice(0, 6).map(l => {
-            const item = el('div', 'feed-item');
+            const item = makeEl('div', 'feed-item');
             const metaInfo = ACTIONS_META.find(a => a[0] === l.action);
             item.style.setProperty('--tone', metaInfo ? metaInfo[2] : '#64748b');
-            const main = el('div', 'feed-main');
-            main.append(el('div', 'feed-name', l.name), el('div', 'feed-sub', `${l.empId} • ${l.dept}${l.note ? ' • Manual' : ''}`));
-            const meta = el('div', 'feed-meta');
-            meta.append(el('span', 'badge ' + badgeClass(l.action, l.exitReason), l.action), el('div', 'feed-time', l.timestamp));
-            const del = el('button', 'del-btn', '×');
+            const main = makeEl('div', 'feed-main');
+            main.append(makeEl('div', 'feed-name', l.name), makeEl('div', 'feed-sub', `${l.empId} • ${l.dept}${l.note ? ' • Manual' : ''}`));
+            const meta = makeEl('div', 'feed-meta');
+            meta.append(makeEl('span', 'badge ' + badgeClass(l.action, l.exitReason), l.action), makeEl('div', 'feed-time', l.timestamp));
+            const del = makeEl('button', 'del-btn', '×');
             del.onclick = () => {
               const rest = dayLogs.filter(x => x.empId === l.empId && x !== l);
               if (checkSequence(rest)) { setBanner('Pehle is ke baad wali entry delete karein', false); return; }
@@ -349,7 +349,7 @@
               renderAll();
             };
             const initials = (l.name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-            item.append(el('span', 'feed-avatar', initials), main, meta, del);
+            item.append(makeEl('span', 'feed-avatar', initials), main, meta, del);
             return item;
           }));
         }
@@ -407,6 +407,7 @@
       const lateRaw = String(r.lateIn || r['Late In?'] || '').toUpperCase();
       return {
         uid: r.uid || `sheet-${dateIso}-${empId}-${idx}`,
+        stamp: Date.now() - idx,
         empId,
         date: dateIso,
         name: String(r.name || r['Employee Name'] || (emp && emp.name) || empId).trim(),
@@ -415,10 +416,23 @@
         timestamp,
         time24: String(r.time24 || '').trim(),
         exitReason: String(r.exitReason || r['Exit Reason'] || '-').trim() || '-',
+        note: String(r.note || '').trim(),
         lateIn: lateRaw.includes('LATE') ? 'LATE' : 'On Time',
         lateMins: Number(r.lateMins || r['Late Minutes'] || 0) || 0
       };
     }).filter(row => row.empId);
+  }
+
+  function normalizeSheetEmployees(payload) {
+    const raw = (payload && (payload.employees || payload.staff)) || null;
+    if (!Array.isArray(raw) || raw.length === 0) return null;
+    return raw.map(e => ({
+      id: normalizeId(e.id || e.empId || e['QR / EMP ID'] || ''),
+      name: String(e.name || e['Employee Name'] || '').trim(),
+      dept: String(e.dept || e['Department / Section'] || 'General').trim(),
+      role: String(e.role || 'Operator').trim(),
+      status: String(e.status || 'Active').trim()
+    })).filter(e => e.id && e.name);
   }
 
   async function pullSheetAttendance(silent = true) {
@@ -429,11 +443,16 @@
       const text = await res.text();
       let data = null;
       try { data = JSON.parse(text); } catch (e) { return; }
+
+      const sheetStaff = normalizeSheetEmployees(data);
+      if (sheetStaff && sheetStaff.length > 0) employees = sheetStaff;
+
       const parsed = normalizeSheetLogs(data);
-      if (!parsed || parsed.length === 0) return;
-      const queuedIds = new Set(offlineQueue.map(q => q.uid));
-      const localPending = logs.filter(l => queuedIds.has(l.uid));
-      logs = [...localPending, ...parsed.reverse()];
+      if (parsed && parsed.length > 0) {
+        const queuedIds = new Set(offlineQueue.map(q => q.uid));
+        const localPending = logs.filter(l => queuedIds.has(l.uid));
+        logs = [...localPending, ...parsed.reverse()];
+      }
       saveState();
       renderAll();
       if (!silent) showToast('Live sheet synced');
@@ -613,10 +632,10 @@
 
   if (isMobileUI) {
     ACTIONS_META.forEach(([name, cls]) => {
-      const b = el('button', 'act-card ' + cls);
+      const b = makeEl('button', 'act-card ' + cls);
       b.type = 'button';
       b.dataset.action = name;
-      b.append(el('span', 'act-dot'), name);
+      b.append(makeEl('span', 'act-dot'), name);
       b.onclick = () => {
         const same = isScanning && selectedAction === name;
         selectMobileAction(name);
@@ -737,10 +756,10 @@
     if ($('staffForm')) $('staffForm').style.display = kind === 'staff' ? 'flex' : 'none';
     if ($('modalList')) {
       $('modalList').replaceChildren(...filtered.map(s => {
-        const row = el('div', 'm-row');
-        row.append(el('span', 'feed-name', s.name), el('span', 'feed-sub', `${s.id} • ${s.dept}`));
+        const row = makeEl('div', 'm-row');
+        row.append(makeEl('span', 'feed-name', s.name), makeEl('span', 'feed-sub', `${s.id} • ${s.dept}`));
         if (kind === 'staff') {
-          const del = el('button', 'btn-danger', 'Remove');
+          const del = makeEl('button', 'btn-danger', 'Remove');
           del.onclick = () => {
             if (!confirm(`${s.name} ko remove karein?`)) return;
             employees = employees.filter(x => x !== s);
@@ -850,12 +869,12 @@
       showToast('Demo data reset');
     });
   }
-  document.querySelectorAll('[data-close]').forEach(el => {
-    el.addEventListener('click', () => {
-      if (el.dataset.close) {
-        const modal = $(el.dataset.close);
+  document.querySelectorAll('[data-close]').forEach(closeEl => {
+    closeEl.addEventListener('click', () => {
+      if (closeEl.dataset.close) {
+        const modal = $(closeEl.dataset.close);
         if (modal) modal.classList.remove('open');
-        if (el.dataset.close === 'kpiModal') {
+        if (closeEl.dataset.close === 'kpiModal') {
           totalStaffSelected = false;
           syncFilterUI();
         }
