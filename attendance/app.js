@@ -28,9 +28,9 @@
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   function formatDisplayDate(iso) {
-    const m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const p = (iso || todayISO()).split('-');
-    return p.length === 3 ? `${p[2]}-${m[parseInt(p[1], 10) - 1]}-${p[0]}` : iso;
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const parts = (iso || todayISO()).split('-');
+    return parts.length === 3 ? `${parts[2]}-${months[parseInt(parts[1], 10) - 1]}-${parts[0]}` : iso;
   }
   function formatTime12(dateObj) {
     let h = dateObj.getHours();
@@ -44,12 +44,13 @@
   }
   function hhmmTo12(hhmm) {
     const [h, m] = (hhmm || '09:00').split(':').map(Number);
-    const d = new Date(); d.setHours(h || 0, m || 0, 0, 0);
+    const d = new Date();
+    d.setHours(h || 0, m || 0, 0, 0);
     return formatTime12(d);
   }
-  function hhmmToMins(hhmm, fb) {
-    const p = (hhmm || '').split(':').map(Number);
-    return (p.length === 2 && !Number.isNaN(p[0]) && !Number.isNaN(p[1])) ? p[0] * 60 + p[1] : fb;
+  function hhmmToMins(hhmm, fallback) {
+    const parts = (hhmm || '').split(':').map(Number);
+    return (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) ? parts[0] * 60 + parts[1] : fallback;
   }
   function normalizeId(raw) {
     const id = String(raw || '').trim().toUpperCase();
@@ -95,8 +96,8 @@
     if (!t) return;
     t.textContent = msg;
     t.classList.add('show');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => t.classList.remove('show'), 2200);
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
   }
 
   function triggerScreenButtonWave() {
@@ -137,29 +138,29 @@
   applyTheme(localStorage.getItem(KEYS.DARK) === '1', false);
   if ($('darkModeBtn')) {
     $('darkModeBtn').addEventListener('click', () => {
-      const d = !document.documentElement.classList.contains('dark');
-      localStorage.setItem(KEYS.DARK, d ? '1' : '0');
-      applyTheme(d, true);
+      const dark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
+      applyTheme(dark, true);
     });
   }
 
   function updateTimingUI() {
-    const s12 = hhmmTo12(shiftTiming.start);
-    const e12 = hhmmTo12(shiftTiming.end);
-    if ($('headerTiming')) $('headerTiming').textContent = `• ${s12} - ${e12}`;
-    if ($('desktopTimingText')) $('desktopTimingText').textContent = `${s12} to ${e12}`;
+    const start12 = hhmmTo12(shiftTiming.start);
+    const end12 = hhmmTo12(shiftTiming.end);
+    if ($('headerTiming')) $('headerTiming').textContent = `\u2022 ${start12} - ${end12}`;
+    if ($('desktopTimingText')) $('desktopTimingText').textContent = `${start12} to ${end12}`;
     if ($('shiftStartInput')) $('shiftStartInput').value = shiftTiming.start;
     if ($('shiftEndInput')) $('shiftEndInput').value = shiftTiming.end;
   }
   updateTimingUI();
 
   function updateNetUI() {
-    const on = navigator.onLine;
-    if ($('netDot')) $('netDot').classList.toggle('offline', !on);
-    if ($('netText')) $('netText').textContent = on ? 'Online' : 'Offline';
-    const c = offlineQueue.length;
-    if ($('syncCount')) $('syncCount').textContent = c > 0 ? c : '';
-    if ($('syncPill')) $('syncPill').classList.toggle('pending', c > 0);
+    const online = navigator.onLine;
+    if ($('netDot')) $('netDot').classList.toggle('offline', !online);
+    if ($('netText')) $('netText').textContent = online ? 'Online' : 'Offline';
+    const pending = offlineQueue.length;
+    if ($('syncCount')) $('syncCount').textContent = pending > 0 ? pending : '';
+    if ($('syncPill')) $('syncPill').classList.toggle('pending', pending > 0);
   }
   window.addEventListener('online', () => { updateNetUI(); syncOfflineQueue(false); });
   window.addEventListener('offline', updateNetUI);
@@ -167,18 +168,18 @@
 
   function getStatusMap(dateIso) {
     const map = {};
-    employees.forEach(e => {
-      map[e.id] = { emp: e, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false };
+    employees.forEach(emp => {
+      map[emp.id] = { emp, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false };
     });
-    logs.filter(l => l.date === dateIso).slice().reverse().forEach(l => {
-      if (!map[l.empId]) return;
-      const m = map[l.empId];
-      m.lastAction = l.action;
-      m.lastTime = l.timestamp;
-      if (['Clock In', 'Break Out', 'Gate In'].includes(l.action)) m.status = 'working';
-      else if (['Break', 'Gate Out'].includes(l.action)) m.status = 'break';
-      else if (l.action === 'Clock Out') m.status = 'out';
-      if (l.action === 'Clock In' && l.lateIn === 'LATE') m.isLate = true;
+    logs.filter(log => log.date === dateIso).slice().reverse().forEach(log => {
+      if (!map[log.empId]) return;
+      const entry = map[log.empId];
+      entry.lastAction = log.action;
+      entry.lastTime = log.timestamp;
+      if (['Clock In', 'Break Out', 'Gate In'].includes(log.action)) entry.status = 'working';
+      else if (['Break', 'Gate Out'].includes(log.action)) entry.status = 'break';
+      else if (log.action === 'Clock Out') entry.status = 'out';
+      if (log.action === 'Clock In' && log.lateIn === 'LATE') entry.isLate = true;
     });
     return map;
   }
@@ -194,14 +195,36 @@
   const dateFilterEl = $('dateFilter');
   if (dateFilterEl) dateFilterEl.value = todayISO();
 
+  function syncFilterUI() {
+    document.querySelectorAll('.filter-pill').forEach(pill => {
+      pill.classList.toggle('active', pill.dataset.filter === activeFilter);
+    });
+    document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
+      const kpi = card.dataset.kpi;
+      const isMatch = (kpi === 'total' && activeFilter === 'all') || (kpi === activeFilter);
+      card.classList.toggle('active-kpi', isMatch);
+    });
+  }
+
+  function setActiveFilter(filterKey, scrollToReport = false) {
+    activeFilter = filterKey || 'all';
+    syncFilterUI();
+    renderAll();
+    if (scrollToReport) {
+      const reportSection = document.querySelector('.desktop-split .panel');
+      if (reportSection) reportSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
   function renderAll() {
     const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
     const label = formatDisplayDate(d);
     if ($('mobileDatePill')) $('mobileDatePill').textContent = label;
     if ($('desktopDatePill')) $('desktopDatePill').textContent = label;
 
+    const activeEmployees = employees.filter(e => String(e.status || 'Active').toLowerCase() === 'active');
     const list = Object.values(getStatusMap(d));
-    const total = employees.length;
+    const total = activeEmployees.length;
     const working = list.filter(x => x.status === 'working').length;
     const brk = list.filter(x => x.status === 'break').length;
     const out = list.filter(x => x.status === 'out').length;
@@ -213,7 +236,7 @@
     if ($('mAbsent')) $('mAbsent').textContent = absent;
 
     if ($('dTotal')) $('dTotal').textContent = total;
-    if ($('dSections')) $('dSections').textContent = `${new Set(employees.map(e => e.dept)).size} Departments`;
+    if ($('dSections')) $('dSections').textContent = `${new Set(activeEmployees.map(e => e.dept)).size} Departments`;
     if ($('dWorking')) $('dWorking').textContent = working;
     if ($('dBreak')) $('dBreak').textContent = brk;
     if ($('dOut')) $('dOut').textContent = out;
@@ -221,17 +244,18 @@
     if ($('dLate')) $('dLate').textContent = late;
 
     const dayLogs = logs.filter(l => l.date === d);
-    if ($('punchCountPill')) $('punchCountPill').textContent = `${dayLogs.length} Punches`;
+    const countLabel = d === todayISO() ? 'Today' : label;
+    if ($('punchCountPill')) $('punchCountPill').textContent = `${dayLogs.length} ${countLabel}`;
 
     if ($('feedList')) {
       const feedEl = $('feedList');
       feedEl.innerHTML = dayLogs.length === 0
-        ? `<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>`
+        ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>'
         : dayLogs.slice(0, 8).map(l => `
             <div class="feed-item">
               <div>
                 <div class="feed-name">${l.name}</div>
-                <div class="feed-sub">${l.empId} • ${l.dept}</div>
+                <div class="feed-sub">${l.empId} &bull; ${l.dept}</div>
               </div>
               <div class="feed-right">
                 <span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span>
@@ -246,7 +270,7 @@
       if (activeFilter === 'absent') {
         const absentees = list.filter(x => x.status === 'absent' && (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)));
         $('reportTableBody').innerHTML = absentees.length === 0
-          ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>`
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>'
           : absentees.map(x => `<tr><td>${x.emp.id}</td><td>${formatDisplayDate(d)}</td><td>${x.emp.name}</td><td>${x.emp.dept}</td><td><span class="badge absent">Absent</span></td><td>--</td><td>-</td></tr>`).join('');
       } else {
         let rows = dayLogs;
@@ -257,10 +281,11 @@
         else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
         if (q) rows = rows.filter(l => l.name.toLowerCase().includes(q) || l.empId.toLowerCase().includes(q) || l.dept.toLowerCase().includes(q) || l.action.toLowerCase().includes(q));
         $('reportTableBody').innerHTML = rows.length === 0
-          ? `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>`
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>'
           : rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span></td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('');
       }
     }
+    syncFilterUI();
     updateNetUI();
   }
 
@@ -337,9 +362,9 @@
       if (isScanning) return;
       await html5QrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 170, height: 170 } }, (txt) => {
         const id = normalizeId(txt);
-        const k = `${id}_${selectedAction || ''}`;
-        if (k === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
-        lastScannedKey = k;
+        const key = `${id}_${selectedAction || ''}`;
+        if (key === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
+        lastScannedKey = key;
         lastScanLock = Date.now();
         recordPunch(id);
       }, () => {});
@@ -361,7 +386,7 @@
     if (btn) btn.classList.add('spin');
     if (isSyncing || !scriptUrl || !navigator.onLine || offlineQueue.length === 0) {
       setTimeout(() => { if (btn) btn.classList.remove('spin'); }, 650);
-      showToast(offlineQueue.length === 0 ? 'Cloud up to date' : 'Offline — queued');
+      showToast(offlineQueue.length === 0 ? 'Cloud up to date' : 'Offline - queued');
       return;
     }
     isSyncing = true;
@@ -426,29 +451,28 @@
   if ($('searchInput')) $('searchInput').addEventListener('input', renderAll);
   if (dateFilterEl) dateFilterEl.addEventListener('change', renderAll);
 
-  document.querySelectorAll('.filter-pill').forEach(p => {
-    p.addEventListener('click', () => {
-      document.querySelectorAll('.filter-pill').forEach(x => x.classList.remove('active'));
-      p.classList.add('active');
-      activeFilter = p.dataset.filter;
-      renderAll();
-    });
+  document.querySelectorAll('.filter-pill').forEach(pill => {
+    pill.addEventListener('click', () => setActiveFilter(pill.dataset.filter, false));
   });
 
   document.querySelectorAll('[data-kpi]').forEach(card => {
     card.addEventListener('click', () => {
-      const t = card.dataset.kpi;
+      const kpi = card.dataset.kpi;
+      if (kpi !== 'total') {
+        setActiveFilter(kpi, true);
+        return;
+      }
+      setActiveFilter('all', false);
       const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
-      const all = Object.values(getStatusMap(d));
-      let items = all, title = 'Total Staff';
-      if (t === 'working') { items = all.filter(x => x.status === 'working'); title = 'Working'; }
-      else if (t === 'break') { items = all.filter(x => x.status === 'break'); title = 'On Break'; }
-      else if (t === 'out') { items = all.filter(x => x.status === 'out'); title = 'Clocked Out'; }
-      else if (t === 'absent') { items = all.filter(x => x.status === 'absent'); title = 'Absent'; }
-      else if (t === 'late') { items = all.filter(x => x.isLate); title = 'Late In'; }
-      if ($('kpiModalTitle')) $('kpiModalTitle').textContent = `${title} (${items.length})`;
+      const statusMap = getStatusMap(d);
+      const activeItems = employees
+        .filter(e => String(e.status || 'Active').toLowerCase() === 'active')
+        .map(e => statusMap[e.id] || { emp: e, status: 'absent', lastAction: 'Not Arrived' });
+      if ($('kpiModalTitle')) $('kpiModalTitle').textContent = `Active Staff (${activeItems.length})`;
       if ($('kpiModalBody')) {
-        $('kpiModalBody').innerHTML = items.map(x => `<div class="m-row"><div><strong>${x.emp.name}</strong><div style="font-size:11px;color:var(--muted);">${x.emp.id} • ${x.emp.dept}</div></div><span class="badge ${x.status}">${x.lastAction}</span></div>`).join('');
+        $('kpiModalBody').innerHTML = activeItems.length === 0
+          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No active employees found</div>'
+          : activeItems.map(x => `<div class="m-row"><div><strong>${x.emp.name}</strong><div style="font-size:11px;color:var(--muted);">${x.emp.id} &bull; ${x.emp.dept}</div></div><span class="badge ${x.status}">${x.lastAction}</span></div>`).join('');
       }
       if ($('kpiModal')) $('kpiModal').classList.add('open');
     });
@@ -510,8 +534,8 @@
   }
   document.querySelectorAll('[data-close]').forEach(el => {
     el.addEventListener('click', () => {
-      const m = $(el.dataset.close);
-      if (m) m.classList.remove('open');
+      const modal = $(el.dataset.close);
+      if (modal) modal.classList.remove('open');
     });
   });
 
