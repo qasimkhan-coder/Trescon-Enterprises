@@ -11,6 +11,15 @@
     { id: 'EMP-106', name: 'Faisal Mehmood', dept: 'Quality Control', role: 'Inspector', status: 'Active' }
   ];
 
+  const ACTIONS_META = [
+    ['Clock In', 'in', '#16a34a'],
+    ['Clock Out', 'out', '#2563eb'],
+    ['Break', 'brk', '#f59e0b'],
+    ['Break Out', 'brko', '#7c3aed'],
+    ['Gate Out', 'gout', '#e11d48'],
+    ['Gate In', 'gin', '#0d9488']
+  ];
+
   const KEYS = {
     EMPLOYEES: 'trescon_qr_employees_v1',
     LOGS: 'trescon_qr_logs_v1',
@@ -22,6 +31,7 @@
   };
 
   const $ = (id) => document.getElementById(id);
+  const isMobileUI = Boolean($('actions') && $('codeInput') && $('banner'));
 
   function todayISO() {
     const d = new Date();
@@ -83,7 +93,7 @@
   let shiftTiming = JSON.parse(localStorage.getItem(KEYS.SHIFT) || 'null') || { start: '09:00', end: '18:00' };
   let uiZoom = parseFloat(localStorage.getItem(KEYS.ZOOM) || '1') || 1;
 
-  let selectedAction = null;
+  let selectedAction = isMobileUI ? 'Clock In' : null;
   let selectedExitReason = 'Personal';
   let activeFilter = 'all';
   let totalStaffSelected = false;
@@ -104,12 +114,58 @@
   }
 
   function showToast(msg) {
-    const t = $('toastMsg');
+    const t = $('toastMsg') || $('toast');
     if (!t) return;
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(showToast._timer);
     showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  let audioCtx;
+  document.addEventListener('pointerdown', () => {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (C) { audioCtx = audioCtx || new C(); audioCtx.resume(); }
+  }, true);
+  function beep(ok) {
+    if (!audioCtx || !isMobileUI) return;
+    (ok ? [[880, 0], [1320, 0.12]] : [[220, 0], [180, 0.2]]).forEach(([f, d]) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + d;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.3, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(t);
+      o.stop(t + 0.18);
+    });
+  }
+
+  function setBanner(text, ok, time = '') {
+    const banner = $('lastScanBanner') || $('banner');
+    const bText = $('lastScanText') || $('bannerText');
+    const bTime = $('lastScanTime') || $('bannerTime');
+    if (banner) banner.classList.toggle('error', !ok);
+    if (bText) bText.textContent = text;
+    if (bTime) bTime.textContent = time;
+    beep(ok);
+  }
+
+  function checkSequence(list) {
+    const byTime = (a, b) => (a.time24 || '').localeCompare(b.time24 || '') || (a.stamp || 0) - (b.stamp || 0);
+    let inn = false, out = false, brk = false, gate = false;
+    for (const p of [...list].sort(byTime)) {
+      const a = p.action;
+      if (a === 'Clock In') { if (inn) return 'Aaj ka Clock In ho chuka hai'; inn = true; continue; }
+      if (!inn) return 'Pehle Clock In karein';
+      if (out) return a === 'Clock Out' ? 'Clock Out ho chuka hai' : 'Clock Out ke baad entry nahi ho sakti';
+      if (a === 'Clock Out') { if (brk) return 'Pehle Break Out karein'; if (gate) return 'Pehle Gate In karein'; out = true; }
+      if (a === 'Break') { if (brk) return 'Break pehle se chal raha hai'; if (gate) return 'Pehle Gate In karein'; brk = true; }
+      if (a === 'Break Out') { if (!brk) return 'Pehle Break karein'; brk = false; }
+      if (a === 'Gate Out') { if (gate) return 'Gate Out pehle se hai'; if (brk) return 'Pehle Break Out karein'; gate = true; }
+      if (a === 'Gate In') { if (!gate) return 'Pehle Gate Out karein'; gate = false; }
+    }
+    return '';
   }
 
   function triggerScreenButtonWave() {
@@ -139,8 +195,8 @@
 
   function applyTheme(dark, animate = false) {
     document.documentElement.classList.toggle('dark', dark);
-    if (animate && $('darkModeBtn')) {
-      const btn = $('darkModeBtn');
+    const btn = $('darkModeBtn') || $('themeBtn');
+    if (animate && btn) {
       btn.classList.remove('theme-anim');
       void btn.offsetWidth;
       btn.classList.add('theme-anim');
@@ -148,8 +204,9 @@
     }
   }
   applyTheme(localStorage.getItem(KEYS.DARK) === '1', false);
-  if ($('darkModeBtn')) {
-    $('darkModeBtn').addEventListener('click', () => {
+  const themeToggleBtn = $('darkModeBtn') || $('themeBtn');
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
       const dark = !document.documentElement.classList.contains('dark');
       localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
       applyTheme(dark, true);
@@ -228,10 +285,18 @@
     }
   }
 
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
   function renderAll() {
     const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
     const label = formatDisplayDate(d);
     if ($('mobileDatePill')) $('mobileDatePill').textContent = label;
+    if ($('datePill')) $('datePill').textContent = label;
     if ($('desktopDatePill')) $('desktopDatePill').textContent = label;
 
     const activeEmployees = employees.filter(e => String(e.status || 'Active').toLowerCase() === 'active');
@@ -258,23 +323,52 @@
     const dayLogs = logs.filter(l => l.date === d);
     const countLabel = d === todayISO() ? 'Today' : label;
     if ($('punchCountPill')) $('punchCountPill').textContent = `${dayLogs.length} ${countLabel}`;
+    if ($('countPill')) $('countPill').textContent = `${countLabel}: ${dayLogs.length}`;
 
     if ($('feedList')) {
       const feedEl = $('feedList');
-      feedEl.innerHTML = dayLogs.length === 0
-        ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>'
-        : dayLogs.slice(0, 8).map(l => `
-            <div class="feed-item">
-              <div>
-                <div class="feed-name">${l.name}</div>
-                <div class="feed-sub">${l.empId} &bull; ${l.dept}</div>
+      if (isMobileUI) {
+        if (dayLogs.length === 0) {
+          feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>';
+        } else {
+          feedEl.replaceChildren(...dayLogs.slice(0, 6).map(l => {
+            const item = el('div', 'feed-item');
+            const metaInfo = ACTIONS_META.find(a => a[0] === l.action);
+            item.style.setProperty('--tone', metaInfo ? metaInfo[2] : '#64748b');
+            const main = el('div', 'feed-main');
+            main.append(el('div', 'feed-name', l.name), el('div', 'feed-sub', `${l.empId} • ${l.dept}${l.note ? ' • Manual' : ''}`));
+            const meta = el('div', 'feed-meta');
+            meta.append(el('span', 'badge ' + badgeClass(l.action, l.exitReason), l.action), el('div', 'feed-time', l.timestamp));
+            const del = el('button', 'del-btn', '×');
+            del.onclick = () => {
+              const rest = dayLogs.filter(x => x.empId === l.empId && x !== l);
+              if (checkSequence(rest)) { setBanner('Pehle is ke baad wali entry delete karein', false); return; }
+              if (!confirm(`${l.name} ki ${l.action} entry delete karein?`)) return;
+              logs = logs.filter(x => x !== l);
+              saveState();
+              renderAll();
+            };
+            const initials = (l.name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+            item.append(el('span', 'feed-avatar', initials), main, meta, del);
+            return item;
+          }));
+        }
+      } else {
+        feedEl.innerHTML = dayLogs.length === 0
+          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>'
+          : dayLogs.slice(0, 8).map(l => `
+              <div class="feed-item">
+                <div>
+                  <div class="feed-name">${l.name}</div>
+                  <div class="feed-sub">${l.empId} &bull; ${l.dept}</div>
+                </div>
+                <div class="feed-right">
+                  <span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span>
+                  <div class="feed-time">${l.timestamp}</div>
+                </div>
               </div>
-              <div class="feed-right">
-                <span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span>
-                <div class="feed-time">${l.timestamp}</div>
-              </div>
-            </div>
-          `).join('');
+            `).join('');
+      }
     }
 
     if ($('reportTableBody')) {
@@ -348,39 +442,55 @@
     }
   }
 
-  function recordPunch(rawId) {
+  function recordPunch(rawId, overrideAction, overrideTime24, overrideReason, note = '') {
     const cleanId = normalizeId(rawId);
-    const banner = $('lastScanBanner');
-    if (!selectedAction) { showToast('Select an action first'); return; }
+    const act = overrideAction || selectedAction;
+    if (!act) { showToast('Select an action first'); return false; }
     const emp = employees.find(e => e.id.toUpperCase() === cleanId);
     if (!emp) {
-      if (banner) banner.classList.add('error');
-      if ($('lastScanText')) $('lastScanText').textContent = `Unknown ID: ${cleanId}`;
-      return;
+      setBanner(`Employee nahi mila: ${cleanId}`, false);
+      return false;
     }
+
     const now = new Date();
-    const exitReason = selectedAction === 'Gate Out' ? selectedExitReason : '-';
-    const minsNow = now.getHours() * 60 + now.getMinutes();
+    const time24 = overrideTime24 || dateToHHMM(now);
+    const timestamp = overrideTime24 ? hhmmTo12(overrideTime24) : formatTime12(now);
+    const exitReason = act === 'Gate Out' ? (overrideReason || selectedExitReason) : '-';
+    const minsNow = hhmmToMins(time24, now.getHours() * 60 + now.getMinutes());
     const shiftStart = hhmmToMins(shiftTiming.start, 540);
-    const isLate = selectedAction === 'Clock In' && minsNow > shiftStart;
+    const isLate = act === 'Clock In' && minsNow > shiftStart;
+
     const rec = {
       uid: 'p-' + Date.now(), empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
-      action: selectedAction, timestamp: formatTime12(now), time24: dateToHHMM(now),
-      exitReason, lateIn: isLate ? 'LATE' : 'On Time', lateMins: isLate ? minsNow - shiftStart : 0
+      action: act, timestamp, time24, stamp: Date.now(),
+      exitReason, note: note || '', lateIn: isLate ? 'LATE' : 'On Time', lateMins: isLate ? minsNow - shiftStart : 0
     };
+
+    if (isMobileUI) {
+      const mine = logs.filter(l => l.date === rec.date && l.empId === emp.id);
+      const old = note && /^Clock/.test(act) ? mine.find(p => p.action === act) : null;
+      const next = [...mine.filter(p => p !== old), rec];
+      const problem = checkSequence(next);
+      if (problem) { setBanner(`${emp.name}: ${problem}`, false); return false; }
+      if (old) {
+        if (!confirm(`${emp.name} ka ${act} ${old.timestamp} par hai. ${timestamp} se badal dein?`)) return false;
+        logs = logs.filter(p => p !== old);
+      }
+    }
+
     logs.unshift(rec);
     if (scriptUrl) offlineQueue.push(rec);
     lastRecordedUid = rec.uid;
     saveState();
     renderAll();
 
-    if (banner) banner.classList.remove('error');
-    if ($('lastScanText')) $('lastScanText').textContent = `${emp.name}: ${selectedAction}`;
-    if ($('lastScanTime')) $('lastScanTime').textContent = rec.timestamp;
+    setBanner(`${emp.name}: ${act}`, true, timestamp);
     if ($('adjustTimeInput')) $('adjustTimeInput').value = rec.time24;
     if ($('adjustBar')) $('adjustBar').classList.add('open');
     if ($('manualQrInput')) $('manualQrInput').value = '';
+    if ($('codeInput')) $('codeInput').value = '';
     if (navigator.onLine && scriptUrl) syncOfflineQueue(false);
+    return true;
   }
 
   document.querySelectorAll('.adjust-controls [data-mins]').forEach(btn => {
@@ -412,23 +522,46 @@
     });
   }
 
+  function showCameraBox(show) {
+    if ($('cameraActive')) $('cameraActive').style.display = show ? 'block' : 'none';
+    if ($('cameraBox')) $('cameraBox').classList.toggle('open', show);
+  }
+
   async function startCamera() {
-    if ($('cameraActive')) $('cameraActive').style.display = 'block';
-    if ($('camModeText')) $('camModeText').textContent = `Scanning: ${selectedAction || 'QR'}`;
-    if (typeof Html5Qrcode === 'undefined') return;
+    showCameraBox(true);
+    const camLabel = $('camModeText') || $('camText');
+    if (camLabel) camLabel.textContent = isMobileUI ? `Scan: ${selectedAction || 'QR'}` : `Scanning: ${selectedAction || 'QR'}`;
+    if (typeof Html5Qrcode === 'undefined') {
+      if (isMobileUI) setBanner('Scanner load nahi hua, internet check karein', false);
+      showCameraBox(false);
+      return;
+    }
     try {
       if (!html5QrScanner) html5QrScanner = new Html5Qrcode('qr-reader');
       if (isScanning) return;
-      await html5QrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 170, height: 170 } }, (txt) => {
-        const id = normalizeId(txt);
-        const key = `${id}_${selectedAction || ''}`;
-        if (key === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
-        lastScannedKey = key;
-        lastScanLock = Date.now();
-        recordPunch(id);
-      }, () => {});
+      await html5QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: isMobileUI ? 150 : { width: 170, height: 170 } },
+        (txt) => {
+          const id = normalizeId(txt);
+          if (isMobileUI) {
+            stopCamera();
+            recordPunch(id);
+            return;
+          }
+          const key = `${id}_${selectedAction || ''}`;
+          if (key === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
+          lastScannedKey = key;
+          lastScanLock = Date.now();
+          recordPunch(id);
+        },
+        () => {}
+      );
       isScanning = true;
-    } catch (e) {}
+    } catch (e) {
+      showCameraBox(false);
+      if (isMobileUI) setBanner('Camera on nahi hua, permission check karein', false);
+    }
   }
 
   async function stopCamera() {
@@ -436,7 +569,7 @@
       try { await html5QrScanner.stop(); } catch (e) {}
       isScanning = false;
     }
-    if ($('cameraActive')) $('cameraActive').style.display = 'none';
+    showCameraBox(false);
   }
 
   async function syncOfflineQueue(forceAnimate = true) {
@@ -471,19 +604,52 @@
     updateNetUI();
   }
 
-  document.querySelectorAll('.act-card').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const act = btn.dataset.action;
-      document.querySelectorAll('.act-card').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      selectedAction = act;
-      if ($('reasonBox')) $('reasonBox').style.display = act === 'Gate Out' ? 'block' : 'none';
-      if (isScanning && $('camModeText')) $('camModeText').textContent = `Scanning: ${act}`;
-    });
-  });
+  function selectMobileAction(name) {
+    selectedAction = name;
+    document.querySelectorAll('.act-card').forEach(b => b.classList.toggle('active', b.dataset.action === name));
+    if ($('reasonBox')) $('reasonBox').classList.toggle('open', name === 'Gate Out');
+    if ($('camText')) $('camText').textContent = 'Scan: ' + name;
+  }
 
-  if ($('toggleCamBtn')) $('toggleCamBtn').addEventListener('click', () => isScanning ? stopCamera() : startCamera());
-  if ($('stopCamBtn')) $('stopCamBtn').addEventListener('click', stopCamera);
+  if (isMobileUI) {
+    ACTIONS_META.forEach(([name, cls]) => {
+      const b = el('button', 'act-card ' + cls);
+      b.type = 'button';
+      b.dataset.action = name;
+      b.append(el('span', 'act-dot'), name);
+      b.onclick = () => {
+        const same = isScanning && selectedAction === name;
+        selectMobileAction(name);
+        same ? stopCamera() : startCamera();
+      };
+      $('actions').append(b);
+      if ($('mAction')) $('mAction').append(new Option(name, name));
+    });
+    if ($('mAction')) {
+      $('mAction').prepend(new Option('Section chunein', '', true, true));
+      $('mAction').onchange = () => {
+        if ($('mGate')) $('mGate').hidden = $('mAction').value !== 'Gate Out';
+      };
+    }
+    selectMobileAction(selectedAction);
+  } else {
+    document.querySelectorAll('.act-card').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const act = btn.dataset.action;
+        document.querySelectorAll('.act-card').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedAction = act;
+        if ($('reasonBox')) $('reasonBox').style.display = act === 'Gate Out' ? 'block' : 'none';
+        if (isScanning && $('camModeText')) $('camModeText').textContent = `Scanning: ${act}`;
+      });
+    });
+  }
+
+  const camToggleBtn = $('toggleCamBtn') || $('camBtn');
+  if (camToggleBtn) camToggleBtn.addEventListener('click', () => isScanning ? stopCamera() : startCamera());
+  const camStopBtn = $('stopCamBtn') || $('stopBtn');
+  if (camStopBtn) camStopBtn.addEventListener('click', stopCamera);
+
   if ($('reasonPersonalBtn')) {
     $('reasonPersonalBtn').addEventListener('click', () => {
       selectedExitReason = 'Personal';
@@ -498,6 +664,15 @@
       $('reasonPersonalBtn').className = 'reason-btn';
     });
   }
+  document.querySelectorAll('.reason-btn[data-reason]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedExitReason = btn.dataset.reason;
+      document.querySelectorAll('.reason-btn[data-reason]').forEach(x => {
+        x.className = 'reason-btn' + (x === btn ? (selectedExitReason === 'Personal' ? ' active-personal' : ' active-factory') : '');
+      });
+    });
+  });
+
   if ($('verifyBtn')) {
     $('verifyBtn').addEventListener('click', () => {
       if (!selectedAction) {
@@ -509,6 +684,37 @@
     });
   }
   if ($('manualQrInput')) $('manualQrInput').addEventListener('keydown', e => { if (e.key === 'Enter' && $('verifyBtn')) $('verifyBtn').click(); });
+
+  const submitMobileCode = () => {
+    const code = $('codeInput').value.trim();
+    if (code && recordPunch(code)) stopCamera();
+  };
+  if ($('submitBtn')) $('submitBtn').addEventListener('click', submitMobileCode);
+  if ($('codeInput')) $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitMobileCode(); });
+
+  if ($('manualBtn') && $('manualForm')) {
+    const closeManual = () => {
+      $('manualForm').reset();
+      if ($('mGate')) $('mGate').hidden = true;
+      $('manualForm').classList.remove('open');
+      if ($('manualSign')) $('manualSign').textContent = '+';
+    };
+    $('manualBtn').addEventListener('click', () => {
+      if ($('manualForm').classList.contains('open')) return closeManual();
+      stopCamera();
+      $('manualForm').classList.add('open');
+      if ($('manualSign')) $('manualSign').textContent = '−';
+      if ($('mTime')) $('mTime').value = dateToHHMM(new Date());
+    });
+    $('manualForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const note = $('mNote').value.trim();
+      if (!note) return setBanner('Wajah likhna zaroori hai', false);
+      if ($('mTime').value > dateToHHMM(new Date())) return setBanner('Aane wala time nahi likh sakte', false);
+      if (recordPunch($('mCode').value, $('mAction').value, $('mTime').value, $('mGate') ? $('mGate').value : 'Personal', note)) closeManual();
+    });
+  }
+
   if ($('searchInput')) $('searchInput').addEventListener('input', renderAll);
   if (dateFilterEl) dateFilterEl.addEventListener('change', renderAll);
 
@@ -519,9 +725,41 @@
     });
   });
 
+  function openMobileModal(kind) {
+    const statusMap = getStatusMap(todayISO());
+    const filtered = employees.filter(e => {
+      const s = statusMap[e.id] ? statusMap[e.id].status : 'absent';
+      if (kind === 'present') return s !== 'absent';
+      if (kind === 'absent') return s === 'absent';
+      return true;
+    });
+    if ($('modalTitle')) $('modalTitle').textContent = { staff: 'Master Staff', total: 'Total', present: 'Present', absent: 'Absent' }[kind] || 'Staff';
+    if ($('staffForm')) $('staffForm').style.display = kind === 'staff' ? 'flex' : 'none';
+    if ($('modalList')) {
+      $('modalList').replaceChildren(...filtered.map(s => {
+        const row = el('div', 'm-row');
+        row.append(el('span', 'feed-name', s.name), el('span', 'feed-sub', `${s.id} • ${s.dept}`));
+        if (kind === 'staff') {
+          const del = el('button', 'btn-danger', 'Remove');
+          del.onclick = () => {
+            if (!confirm(`${s.name} ko remove karein?`)) return;
+            employees = employees.filter(x => x !== s);
+            saveState();
+            renderAll();
+            openMobileModal(kind);
+          };
+          row.append(del);
+        }
+        return row;
+      }));
+    }
+    if ($('modal')) $('modal').classList.add('open');
+  }
+
   document.querySelectorAll('[data-kpi]').forEach(card => {
     card.addEventListener('click', () => {
       const kpi = card.dataset.kpi;
+      if (isMobileUI) { openMobileModal(kpi); return; }
       if (kpi !== 'total') {
         totalStaffSelected = false;
         setActiveFilter(kpi, true);
@@ -550,6 +788,7 @@
     $('staffListContainer').innerHTML = employees.map(e => `<div class="m-row"><div><strong>${e.name}</strong> (${e.id})<div style="font-size:11px;color:var(--muted);">${e.dept}</div></div><span class="badge working">${e.status}</span></div>`).join('');
   }
   if ($('openStaffBtn')) $('openStaffBtn').addEventListener('click', () => { renderStaff(); $('staffModal').classList.add('open'); });
+  if ($('staffBtn')) $('staffBtn').addEventListener('click', () => openMobileModal('staff'));
   if ($('addStaffForm')) {
     $('addStaffForm').addEventListener('submit', e => {
       e.preventDefault();
@@ -566,6 +805,18 @@
       e.target.reset();
       renderStaff();
       renderAll();
+    });
+  }
+  if ($('staffForm')) {
+    $('staffForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const id = normalizeId($('sId').value);
+      if (employees.some(s => s.id === id)) return alert('Yeh Employee Code pehle se hai');
+      employees.push({ id, name: $('sName').value.trim(), dept: $('sDept').value.trim(), role: 'Operator', status: 'Active' });
+      saveState();
+      renderAll();
+      e.target.reset();
+      openMobileModal('staff');
     });
   }
 
@@ -601,11 +852,15 @@
   }
   document.querySelectorAll('[data-close]').forEach(el => {
     el.addEventListener('click', () => {
-      const modal = $(el.dataset.close);
-      if (modal) modal.classList.remove('open');
-      if (el.dataset.close === 'kpiModal') {
-        totalStaffSelected = false;
-        syncFilterUI();
+      if (el.dataset.close) {
+        const modal = $(el.dataset.close);
+        if (modal) modal.classList.remove('open');
+        if (el.dataset.close === 'kpiModal') {
+          totalStaffSelected = false;
+          syncFilterUI();
+        }
+      } else if ($('modal')) {
+        $('modal').classList.remove('open');
       }
     });
   });
@@ -623,7 +878,20 @@
       showToast('Excel exported');
     });
   }
+  if ($('exportBtn')) {
+    $('exportBtn').addEventListener('click', () => {
+      const rows = [['Date', 'Code', 'Name', 'Dept', 'Action', 'Time', 'Gate Reason', 'Manual Note'],
+        ...logs.map(p => [p.date, p.empId, p.name, p.dept, p.action, p.timestamp, p.exitReason || '', p.note || ''])];
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `attendance-${todayISO()}.csv`;
+      a.click();
+      showToast('CSV exported');
+    });
+  }
   if ($('printBtn')) $('printBtn').addEventListener('click', () => window.print());
+  if (isMobileUI) document.addEventListener('visibilitychange', () => document.hidden ? stopCamera() : renderAll());
 
   renderAll();
   pullSheetAttendance(true);
