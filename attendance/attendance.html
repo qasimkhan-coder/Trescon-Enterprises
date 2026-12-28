@@ -70,7 +70,6 @@
   overflow: hidden;
 }
 
-/* Header */
 .top-bar {
   display: flex;
   align-items: center;
@@ -143,7 +142,6 @@
 #darkToggle:checked ~ .page-bg .icon-moon { display: none; }
 #darkToggle:checked ~ .page-bg .icon-sun { display: block; }
 
-/* Meta Strip */
 .meta-strip {
   display: flex;
   justify-content: space-between;
@@ -185,7 +183,6 @@
   background: var(--pill); border: 1px solid var(--line); color: var(--ink);
 }
 
-/* KPI Grid */
 .kpi-grid {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px;
 }
@@ -222,7 +219,6 @@
 .kpi-card.absent .kpi-val { color: #dc2626; }
 .kpi-card.late .kpi-val { color: #ea580c; }
 
-/* Main Grid */
 .main-grid { display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
 
 .panel {
@@ -302,7 +298,6 @@
 .reason-btn.active-personal { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
 .reason-btn.active-factory { background: #dcfce7; border-color: #16a34a; color: #15803d; }
 
-/* Camera States */
 .camera-idle {
   border-radius: 18px;
   border: 2px dashed var(--line);
@@ -402,7 +397,6 @@
   background: rgba(239, 68, 68, 0.18); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5;
 }
 
-/* Feed List */
 .feed-list { display: flex; flex-direction: column; gap: 7px; max-height: 410px; overflow-y: auto; padding-right: 2px; }
 .feed-item {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -419,7 +413,6 @@
 }
 .feed-del:hover { color: #ef4444; border-color: #fecaca; background: #fee2e2; }
 
-/* Report Section */
 .report-minimal {
   display: flex;
   flex-wrap: wrap;
@@ -480,7 +473,6 @@ tbody td { padding: 10px; border-bottom: 1px solid var(--line); font-weight: 700
 tbody tr:last-child td { border-bottom: none; }
 tbody tr:hover { background: var(--soft); }
 
-/* Badges */
 .badge {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 800; white-space: nowrap;
@@ -520,7 +512,6 @@ tbody tr:hover { background: var(--soft); }
   background: var(--pill); color: var(--muted); font-size: 10px; font-weight: 800;
 }
 
-/* Modal */
 .modal-overlay {
   position: fixed; inset: 0; z-index: 300; display: none;
   align-items: center; justify-content: center; padding: 14px;
@@ -580,7 +571,6 @@ tbody tr:hover { background: var(--soft); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .form-group label { display: block; font-size: 10.5px; font-weight: 800; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; }
 
-/* Toast */
 .toast {
   position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
   background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px;
@@ -595,7 +585,6 @@ tbody tr:hover { background: var(--soft); }
   text-align: center; font-size: 12px; font-weight: 600; color: var(--muted);
 }
 
-/* Print Layout */
 .print-only { display: none; }
 @media print {
   body { background: #fff !important; }
@@ -630,7 +619,6 @@ tbody tr:hover { background: var(--soft); }
 <div class="page-bg">
   <div class="app-shell">
 
-    <!-- Header -->
     <header class="top-bar">
       <div class="brand">
         <div class="logo">
@@ -658,7 +646,6 @@ tbody tr:hover { background: var(--soft); }
       </div>
     </header>
 
-    <!-- Meta Strip -->
     <div class="meta-strip">
       <div class="meta-item">
         <span class="meta-icon">🕘</span>
@@ -682,7 +669,6 @@ tbody tr:hover { background: var(--soft); }
       <span class="tag-mini" id="summaryDateTag">Today</span>
     </div>
 
-    <!-- KPI Cards -->
     <div class="kpi-grid">
       <button type="button" class="kpi-card total" data-kpi="total">
         <div class="kpi-lbl">Total Staff</div>
@@ -721,10 +707,8 @@ tbody tr:hover { background: var(--soft); }
       </button>
     </div>
 
-    <!-- Main Split Grid -->
     <div class="main-grid">
 
-      <!-- Left: Mark Attendance & Real Camera QR Scanner -->
       <section class="panel">
         <div class="panel-head">
           <div>
@@ -747,7 +731,6 @@ tbody tr:hover { background: var(--soft); }
           <button type="button" class="act-card gin" data-action="Gate In"><span class="act-dot"></span>Gate In</button>
         </div>
 
-        <!-- Gate Out Reason -->
         <div class="reason-box" id="reasonBox">
           <span class="action-lbl" style="margin-bottom:2px;">SELECT EXIT REASON (Deduction Rule)</span>
           <div class="reason-grid">
@@ -756,7 +739,6 @@ tbody tr:hover { background: var(--soft); }
           </div>
         </div>
 
-        <!-- Camera Idle -->
         <div class="camera-idle" id="cameraIdle">
           <div class="idle-icon">
             <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -768,7 +750,6 @@ tbody tr:hover { background: var(--soft); }
           <p>Upar kisi bhi button par tap kar ke QR camera ON karein</p>
         </div>
 
-        <!-- Real Camera Active -->
         <div class="camera-active" id="cameraActive">
           <div class="scanner-box">
             <div class="cam-top-row">
@@ -780,7 +761,6 @@ tbody tr:hover { background: var(--soft); }
           </div>
         </div>
 
-        <!-- Manual Entry (Always Available Offline) -->
         <div class="manual-row">
           <input type="text" class="field" id="manualQrInput" placeholder="Manual QR ID (e.g. EMP-101)" autocomplete="off" />
           <button type="button" class="btn-primary" id="verifyBtn">Verify Scan</button>
@@ -792,7 +772,6 @@ tbody tr:hover { background: var(--soft); }
         </div>
       </section>
 
-      <!-- Right: Recent QR Punches Feed -->
       <section class="panel">
         <div class="section-row" style="margin-top:0;">
           <span>Recent QR Punches</span>
@@ -803,7 +782,6 @@ tbody tr:hover { background: var(--soft); }
 
     </div>
 
-    <!-- Filterable Attendance Report Table -->
     <section class="panel">
       <div class="report-minimal">
         <div>
@@ -858,7 +836,6 @@ tbody tr:hover { background: var(--soft); }
   </div>
 </div>
 
-<!-- KPI Detail Modal -->
 <div class="modal-overlay" id="kpiModal">
   <div class="modal-backdrop" data-close="kpiModal"></div>
   <div class="modal-card">
@@ -876,7 +853,6 @@ tbody tr:hover { background: var(--soft); }
   </div>
 </div>
 
-<!-- Staff Master Modal -->
 <div class="modal-overlay" id="staffModal">
   <div class="modal-backdrop" data-close="staffModal"></div>
   <div class="modal-card">
@@ -905,7 +881,6 @@ tbody tr:hover { background: var(--soft); }
   </div>
 </div>
 
-<!-- Settings & Google Sheet Sync Modal -->
 <div class="modal-overlay" id="settingsModal">
   <div class="modal-backdrop" data-close="settingsModal"></div>
   <div class="modal-card">
@@ -937,20 +912,16 @@ tbody tr:hover { background: var(--soft); }
   </div>
 </div>
 
-<!-- Toast Notification -->
 <div class="toast" id="toastMsg"></div>
 
-<!-- Print View -->
 <div class="print-only" id="printArea"></div>
 
 <script>
 (() => {
   'use strict';
 
-  /* ---------------- DEFAULT GOOGLE APPS SCRIPT WEB APP URL ---------------- */
   const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec';
 
-  /* ---------------- DEFAULT DATA (MATCHING GOOGLE SHEET) ---------------- */
   const DEFAULT_EMPLOYEES = [
     { id: 'EMP-101', name: 'Usman Tariq', father: 'Tariq Mahmood', dept: 'Leather Dept', role: 'Senior Leather Cutter', phone: '0300-1112233', status: 'Active' },
     { id: 'EMP-102', name: 'Ali Hassan', father: 'Muhammad Akram', dept: 'Stitching', role: 'Master Stitcher', phone: '0301-2223344', status: 'Active' },
@@ -989,7 +960,6 @@ tbody tr:hover { background: var(--soft); }
     ];
   }
 
-  /* ---------------- LOCALSTORAGE STATE ---------------- */
   const KEYS = {
     EMPLOYEES: 'trescon_qr_employees_v1',
     LOGS: 'trescon_qr_logs_v1',
@@ -1009,6 +979,8 @@ tbody tr:hover { background: var(--soft); }
   let html5QrScanner = null;
   let isScanning = false;
   let lastScanLock = 0;
+  let lastScannedKey = '';
+  const SCAN_COOLDOWN_MS = 60000;
 
   function saveState() {
     localStorage.setItem(KEYS.EMPLOYEES, JSON.stringify(employees));
@@ -1017,7 +989,6 @@ tbody tr:hover { background: var(--soft); }
     localStorage.setItem(KEYS.URL, scriptUrl);
   }
 
-  /* ---------------- AUDIO BEEP & HAPTIC ---------------- */
   function playFeedback(success = true) {
     try {
       if (navigator.vibrate) navigator.vibrate(success ? [80] : [100, 50, 100]);
@@ -1042,7 +1013,6 @@ tbody tr:hover { background: var(--soft); }
     showToast._timer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
-  /* ---------------- CLOCK & NETWORK ---------------- */
   function updateClock() {
     const now = new Date();
     document.getElementById('liveDateTime').textContent = `${formatDisplayDate(todayISO())} • ${formatTime12(now)}`;
@@ -1067,19 +1037,16 @@ tbody tr:hover { background: var(--soft); }
   window.addEventListener('offline', () => { updateNetworkUI(); showToast('Offline mode active — scans saved locally'); });
   updateNetworkUI();
 
-  /* Dark mode persistence */
   const darkToggle = document.getElementById('darkToggle');
   if (localStorage.getItem(KEYS.DARK) === '1') darkToggle.checked = true;
   darkToggle.addEventListener('change', () => localStorage.setItem(KEYS.DARK, darkToggle.checked ? '1' : '0'));
 
-  /* ---------------- STATUS & CALCULATIONS ---------------- */
   function getEmployeeStatusMap(dateIso) {
     const dayLogs = logs.filter(l => l.date === dateIso);
     const map = {};
     employees.forEach(emp => {
       map[emp.id] = { emp, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false, lateMins: 0 };
     });
-    // Process chronologically
     dayLogs.slice().reverse().forEach(l => {
       if (!map[l.empId]) return;
       const entry = map[l.empId];
@@ -1092,7 +1059,7 @@ tbody tr:hover { background: var(--soft); }
       } else if (l.action === 'Clock Out') {
         entry.status = 'out';
       } else if (l.action === 'Gate Out') {
-        entry.status = 'break'; // temporarily away
+        entry.status = 'break';
       }
       if (l.action === 'Clock In' && l.lateIn === 'LATE') {
         entry.isLate = true;
@@ -1104,8 +1071,8 @@ tbody tr:hover { background: var(--soft); }
 
   function calculatePunchMeta(action, exitReason, nowObj) {
     const minsNow = nowObj.getHours() * 60 + nowObj.getMinutes();
-    const shiftStart = 9 * 60;  // 09:00 AM
-    const shiftEnd = 18 * 60;   // 06:00 PM
+    const shiftStart = 9 * 60;
+    const shiftEnd = 18 * 60;
 
     let deductionStatus = '-';
     if (action === 'Gate Out') {
@@ -1127,7 +1094,6 @@ tbody tr:hover { background: var(--soft); }
     return { deductionStatus, lateIn, lateMins, overtimeMins };
   }
 
-  /* ---------------- RENDERING ---------------- */
   const dateFilterEl = document.getElementById('dateFilter');
   dateFilterEl.value = todayISO();
 
@@ -1258,7 +1224,6 @@ tbody tr:hover { background: var(--soft); }
     `).join('');
   }
 
-  /* ---------------- ATTENDANCE RECORDING ---------------- */
   function recordPunch(rawId) {
     const cleanId = (rawId || '').trim().toUpperCase();
     const banner = document.getElementById('lastScanBanner');
@@ -1326,7 +1291,6 @@ tbody tr:hover { background: var(--soft); }
     if (isOnline && scriptUrl) syncOfflineQueue();
   }
 
-  /* ---------------- REAL CAMERA QR SCANNER ---------------- */
   async function startCameraScanner(actionLabel) {
     document.getElementById('cameraIdle').style.display = 'none';
     document.getElementById('cameraActive').style.display = 'block';
@@ -1349,10 +1313,13 @@ tbody tr:hover { background: var(--soft); }
         { facingMode: 'environment' },
         { fps: 10, qrbox: { width: 210, height: 210 } },
         (decodedText) => {
+          const cleanCode = (decodedText || '').trim().toUpperCase();
+          const currentKey = `${cleanCode}_${selectedAction || ''}`;
           const now = Date.now();
-          if (now - lastScanLock < 2200) return; // Prevent duplicate scans
+          if (currentKey === lastScannedKey && (now - lastScanLock) < SCAN_COOLDOWN_MS) return;
+          lastScannedKey = currentKey;
           lastScanLock = now;
-          recordPunch(decodedText);
+          recordPunch(cleanCode);
         },
         () => {}
       );
@@ -1375,7 +1342,6 @@ tbody tr:hover { background: var(--soft); }
     selectedAction = null;
   }
 
-  /* ---------------- OFFLINE QUEUE SYNC ---------------- */
   async function syncOfflineQueue() {
     if (!scriptUrl) {
       showToast('Settings mein Google Apps Script URL add karein.');
@@ -1405,7 +1371,6 @@ tbody tr:hover { background: var(--soft); }
     }
   }
 
-  /* ---------------- EVENT LISTENERS ---------------- */
   document.querySelectorAll('.act-card').forEach(btn => {
     btn.addEventListener('click', () => {
       const action = btn.dataset.action;
@@ -1469,7 +1434,6 @@ tbody tr:hover { background: var(--soft); }
   document.getElementById('searchInput').addEventListener('input', renderAll);
   dateFilterEl.addEventListener('change', renderAll);
 
-  /* KPI Modals */
   document.querySelectorAll('.kpi-card').forEach(card => {
     card.addEventListener('click', () => {
       const type = card.dataset.kpi;
@@ -1510,7 +1474,6 @@ tbody tr:hover { background: var(--soft); }
     });
   });
 
-  /* Staff Modal */
   function renderStaffModal() {
     document.getElementById('staffListContainer').innerHTML = employees.map(e => `
       <div class="m-row">
@@ -1554,7 +1517,6 @@ tbody tr:hover { background: var(--soft); }
     showToast(`${name} (${id}) added!`);
   });
 
-  /* Settings Modal */
   document.getElementById('openSettingsBtn').addEventListener('click', () => {
     document.getElementById('scriptUrlInput').value = scriptUrl;
     document.getElementById('settingsModal').classList.add('open');
@@ -1575,14 +1537,12 @@ tbody tr:hover { background: var(--soft); }
     showToast('Demo data reset!');
   });
 
-  /* Close Modals */
   document.querySelectorAll('[data-close]').forEach(el => {
     el.addEventListener('click', () => {
       document.getElementById(el.dataset.close).classList.remove('open');
     });
   });
 
-  /* Export CSV (Google Sheet Ready) */
   document.getElementById('exportCsvBtn').addEventListener('click', () => {
     const headers = ['QR / EMP ID','Date','Employee Name','Department / Section','Action','Timestamp','Exit Reason','Deduction Status','Late In?','Late Minutes','Overtime Minutes','Device / Mode','Notes / Remarks'];
     const csvRows = [headers.join(',')];
@@ -1600,7 +1560,6 @@ tbody tr:hover { background: var(--soft); }
     showToast('CSV Downloaded!');
   });
 
-  /* Print Report */
   document.getElementById('printBtn').addEventListener('click', () => {
     const d = dateFilterEl.value || todayISO();
     const rows = logs.filter(l => l.date === d);
@@ -1615,7 +1574,6 @@ tbody tr:hover { background: var(--soft); }
     window.print();
   });
 
-  /* Register Offline Service Worker (GitHub Pages HTTPS Ready) */
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     const swCode = `
       const CACHE = 'trescon-qr-v1';
