@@ -227,8 +227,8 @@
       const tone = KPI_COLORS[k] || '#3b82f6';
       card.classList.toggle('active-kpi', isActive);
       card.style.borderColor = isActive ? tone : '';
-      card.style.outline = isActive ? `2px solid ${tone}` : '';
-      card.style.outlineOffset = isActive ? '2px' : '';
+      card.style.outline = 'none';
+      card.style.boxShadow = isActive ? `inset 0 0 0 1px ${tone}` : 'none';
     });
   }
 
