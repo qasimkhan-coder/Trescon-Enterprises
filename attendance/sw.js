@@ -1,11 +1,14 @@
-const CACHE = 'trescon-qr-v2';
+const CACHE = 'trescon-qr-v3';
 const ASSETS = [
-  './attendance.html',
+  './mobile.html',
+  './mobile.js',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
+  e.waitUntil(
+    caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {})
+  );
   self.skipWaiting();
 });
 
@@ -20,11 +23,27 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
+
+  const url = new URL(e.request.url);
+  // Google Apps Script API calls always go to network
+  if (url.hostname.includes('script.google.com')) return;
+
   e.respondWith(
-    fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return res;
-    }).catch(() => caches.match(e.request).then(r => r || caches.match('./attendance.html')))
+    fetch(e.request, { cache: 'no-store' })
+      .then(res => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copy));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const cached = await caches.match(e.request);
+        if (cached) return cached;
+        if (e.request.mode === 'navigate') {
+          return caches.match('./mobile.html');
+        }
+        return new Response('', { status: 504, statusText: 'Offline' });
+      })
   );
 });
