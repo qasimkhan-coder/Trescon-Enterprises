@@ -16,6 +16,41 @@
 
   const $ = (id) => document.getElementById(id);
 
+  // Built-in Web Audio API Beep (no external mp3 needed)
+  let audioCtx = null;
+  function unlockAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (_) {}
+  }
+
+  function playSuccessBeep() {
+    try {
+      unlockAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      // Clean dual-tone chime (880Hz -> 1320Hz)
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1320, now + 0.08);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.28, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    } catch (_) {}
+  }
+
   function todayISO() {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -368,6 +403,9 @@
     saveCache();
     renderMobile();
 
+    // Play beautiful chime on success
+    playSuccessBeep();
+
     setBanner(`${emp.name} — ${action}`, false, timestamp);
     showToast(`${emp.name}: ${action}`);
 
@@ -416,7 +454,18 @@
   }
 
   async function startScanner(action) {
-    selectedAction = action || selectedAction;
+    unlockAudio();
+    const targetAction = action || selectedAction;
+
+    // 1-tap toggle: if scanner is already ON for this same button, turn it OFF
+    if (isScanning && selectedAction === targetAction) {
+      await stopScanner();
+      setBanner('Scanner stopped — tap any button to scan', false);
+      showToast('Scanner OFF');
+      return;
+    }
+
+    selectedAction = targetAction;
     syncActionUI();
 
     if (typeof Html5Qrcode === 'undefined') {
@@ -601,7 +650,7 @@
     modal.classList.add('open');
   }
 
-  // Action buttons
+  // Action buttons (1-tap ON, 1-tap OFF on same button)
   document.querySelectorAll('#actions .act-card').forEach(btn => {
     btn.addEventListener('click', () => startScanner(btn.dataset.action));
   });
@@ -645,6 +694,7 @@
         showToast('Select at least one employee');
         return;
       }
+      unlockAudio();
       const time24 = ($('bulkTime') && $('bulkTime').value) || '';
       const note = (($('bulkNote') && $('bulkNote').value) || '').trim() || 'No QR';
       selectedBulkIds.forEach(id => {
