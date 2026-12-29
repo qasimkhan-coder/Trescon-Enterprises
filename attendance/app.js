@@ -31,7 +31,7 @@
     return n;
   };
 
-  const isMobileUI = Boolean($('actions') && $('noQrToggle') && $('banner'));
+  const isMobileUI = Boolean($('actions') && ($('noQrToggle') || $('qrModePanel')) && ($('banner') || $('lastScanBanner')));
 
   function todayISO() {
     const d = new Date();
@@ -350,6 +350,38 @@
     });
   }
 
+  function setActiveFilter(filterKey) {
+    activeFilter = filterKey || 'all';
+    totalStaffSelected = false;
+    lastRenderSig = '';
+    syncFilterUI();
+    renderAll(true);
+  }
+
+  document.querySelectorAll('.filter-pill').forEach(pill => {
+    pill.addEventListener('click', () => setActiveFilter(pill.dataset.filter || 'all'));
+  });
+
+  if (!isMobileUI) {
+    document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
+      card.addEventListener('click', () => {
+        const kpi = card.dataset.kpi;
+        if (kpi === 'total') {
+          totalStaffSelected = !totalStaffSelected;
+          activeFilter = 'all';
+          lastRenderSig = '';
+          syncFilterUI();
+          renderAll(true);
+        } else {
+          setActiveFilter(kpi);
+        }
+      });
+    });
+  }
+
+  if ($('searchInput')) $('searchInput').addEventListener('input', () => renderAll(true));
+  if (dateFilterEl) dateFilterEl.addEventListener('change', () => renderAll(true));
+
   async function sendDeleteToSheet(rec) {
     const key = makeEntryKey(rec.empId, rec.date, rec.action, rec.timestamp);
     deletedKeys.add(key);
@@ -447,6 +479,30 @@
             return item;
           }));
         }
+      } else {
+        feedEl.innerHTML = dayLogs.length === 0
+          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches for selected date</div>'
+          : dayLogs.slice(0, 12).map(l => `<div class="feed-item"><div><div class="feed-name">${l.name}</div><div class="feed-sub">${l.empId} &bull; ${l.dept}</div></div><div class="feed-right"><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span><div class="feed-time">${l.timestamp}</div></div></div>`).join('');
+      }
+    }
+
+    if ($('reportTableBody')) {
+      if (activeFilter === 'absent') {
+        const absentees = list.filter(x => x.status === 'absent' && (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)));
+        $('reportTableBody').innerHTML = absentees.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>'
+          : absentees.map(x => `<tr><td>${x.emp.id}</td><td>${formatDisplayDate(d)}</td><td>${x.emp.name}</td><td>${x.emp.dept}</td><td><span class="badge absent">Absent</span></td><td>--</td><td>-</td></tr>`).join('');
+      } else {
+        let rows = dayLogs;
+        if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
+        else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
+        else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
+        else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
+        else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
+        if (q) rows = rows.filter(l => l.name.toLowerCase().includes(q) || l.empId.toLowerCase().includes(q) || l.dept.toLowerCase().includes(q) || l.action.toLowerCase().includes(q));
+        $('reportTableBody').innerHTML = rows.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>'
+          : rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span></td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('');
       }
     }
     syncFilterUI();
@@ -763,7 +819,9 @@
     if ($('modal')) $('modal').classList.add('open');
   }
 
-  document.querySelectorAll('[data-kpi]').forEach(card => card.addEventListener('click', (e) => { e.preventDefault(); openMobileModal(card.dataset.kpi); }));
+  if (isMobileUI) {
+    document.querySelectorAll('[data-kpi]').forEach(card => card.addEventListener('click', (e) => { e.preventDefault(); openMobileModal(card.dataset.kpi); }));
+  }
   if ($('staffBtn')) $('staffBtn').addEventListener('click', () => openMobileModal('staff'));
   if ($('staffForm')) {
     $('staffForm').addEventListener('submit', async e => {
@@ -784,8 +842,29 @@
     });
   }
 
+  if ($('settingsBtn') && $('settingsModal')) {
+    $('settingsBtn').addEventListener('click', () => {
+      updateTimingUI();
+      $('settingsModal').classList.add('open');
+    });
+  }
+  if ($('saveShiftBtn')) {
+    $('saveShiftBtn').addEventListener('click', () => {
+      const start = $('shiftStartInput') ? $('shiftStartInput').value : '09:00';
+      const end = $('shiftEndInput') ? $('shiftEndInput').value : '18:00';
+      shiftTiming = { start: start || '09:00', end: end || '18:00' };
+      saveState();
+      updateTimingUI();
+      if ($('settingsModal')) $('settingsModal').classList.remove('open');
+      showToast('Factory timing saved');
+    });
+  }
+
   if ($('syncPill')) $('syncPill').addEventListener('click', () => syncOfflineQueue(true));
-  document.querySelectorAll('[data-close]').forEach(closeEl => closeEl.addEventListener('click', () => { if ($('modal')) $('modal').classList.remove('open'); }));
+  document.querySelectorAll('[data-close]').forEach(closeEl => closeEl.addEventListener('click', () => {
+    if ($('modal')) $('modal').classList.remove('open');
+    if ($('settingsModal')) $('settingsModal').classList.remove('open');
+  }));
   if (isMobileUI) document.addEventListener('visibilitychange', () => document.hidden ? stopCamera() : renderAll(true));
 
   populateDeptDropdown();
