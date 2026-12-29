@@ -134,20 +134,28 @@ body {
 }
 .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
 .kpi-card {
+  --kpi-tone: #3b82f6;
   background: var(--card); border: 1px solid var(--line); border-radius: 15px;
   padding: 13px 10px; text-align: center; cursor: pointer; color: var(--ink); position: relative; overflow: hidden;
   overflow-anchor: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
-.kpi-card:hover { border-color: #cbd5e1; }
-:root.dark .kpi-card:hover { border-color: #3b4d6e; }
-.kpi-card.active-kpi { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.22); }
-.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
-.kpi-card.total::before { background: #3b82f6; }
-.kpi-card.working::before { background: #16a34a; }
-.kpi-card.break::before { background: #f59e0b; }
-.kpi-card.out::before { background: #2563eb; }
-.kpi-card.absent::before { background: #ef4444; }
-.kpi-card.late::before { background: #f97316; }
+.kpi-card.total { --kpi-tone: #3b82f6; }
+.kpi-card.working { --kpi-tone: #16a34a; }
+.kpi-card.break { --kpi-tone: #f59e0b; }
+.kpi-card.out { --kpi-tone: #2563eb; }
+.kpi-card.absent { --kpi-tone: #ef4444; }
+.kpi-card.late { --kpi-tone: #f97316; }
+.kpi-card:hover { border-color: var(--kpi-tone); }
+.kpi-card:focus { outline: none; }
+.kpi-card.active-kpi,
+.kpi-card:focus-visible {
+  border-color: var(--kpi-tone);
+  outline: 2px solid var(--kpi-tone);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--kpi-tone) 18%, transparent);
+}
+.kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--kpi-tone); }
 .kpi-lbl { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
 .kpi-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 27px; font-weight: 800; margin: 3px 0; }
 .kpi-sub { font-size: 10px; color: var(--muted); font-weight: 600; }
@@ -171,6 +179,8 @@ body {
   padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--soft); color: var(--ink); font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
 }
+.filter-pill:focus { outline: none; }
+.filter-pill:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .filter-pill.active { background: #0f172a; color: #fff; border-color: #0f172a; }
 :root.dark .filter-pill.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 .report-controls {
@@ -394,6 +404,6 @@ tbody tr:hover { background: var(--soft); }
 </div>
 
 <div class="toast" id="toastMsg"></div>
-<script src="./app.js"></script>
+<script src="./desktop.js"></script>
 </body>
 </html>
