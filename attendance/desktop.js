@@ -196,23 +196,27 @@
   function syncFilterUI() {
     document.querySelectorAll('.filter-pill').forEach(pill => {
       const f = pill.dataset.filter || 'all';
-      const isActive = (activeFilter === 'staff' && f === 'all') ? false : (f === activeFilter);
+      const isActive = activeFilter === 'all' ? f === 'all' : f === activeFilter;
       pill.classList.toggle('active', isActive);
     });
     document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
-      card.classList.toggle('active-kpi', card.dataset.kpi === activeFilter);
+      const k = card.dataset.kpi || '';
+      const isActive = (k === 'total' && activeFilter === 'staff') || k === activeFilter;
+      card.classList.toggle('active-kpi', isActive);
     });
   }
 
-  function toggleFilter(nextFilter) {
+  function toggleFilter(nextFilter, el) {
+    if (el && typeof el.blur === 'function') el.blur();
     if (!nextFilter || nextFilter === 'all') {
       activeFilter = 'all';
+    } else if (nextFilter === 'total') {
+      activeFilter = activeFilter === 'staff' ? 'all' : 'staff';
     } else if (activeFilter === nextFilter) {
-      activeFilter = 'all'; // دوبارہ کلک کرنے پر فلٹر کلیئر ہو کر All پر سیٹ
+      activeFilter = 'all';
     } else {
       activeFilter = nextFilter;
     }
-    syncFilterUI();
     renderDesktop();
   }
 
@@ -330,14 +334,12 @@
     if ($('dAbsent')) $('dAbsent').textContent = absent;
     if ($('dLate')) $('dLate').textContent = late;
 
-    // Selected date (default today) punches
     const dayLogs = logs.filter(l => l.date === selectedDate && activeIdSet.has(l.empId));
     const dateLabel = formatDisplayDate(selectedDate);
     const countLabel = selectedDate === todayISO() ? 'Today' : dateLabel;
     if ($('punchCountPill')) $('punchCountPill').textContent = `${dayLogs.length} ${countLabel}`;
     if ($('datePill')) $('datePill').textContent = dateLabel;
 
-    // Recent QR Punches (all punches for selected date / today)
     const feedEl = $('feedList');
     if (feedEl) {
       feedEl.innerHTML = dayLogs.length === 0
@@ -356,95 +358,89 @@
           `).join('');
     }
 
-    // Main Attendance Report Table
     const tbody = $('reportTableBody');
-    if (!tbody) return;
+    if (tbody) {
+      if (activeFilter === 'staff') {
+        const staffRows = activeEmps.filter(e =>
+          !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.dept.toLowerCase().includes(q)
+        );
+        tbody.innerHTML = staffRows.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No staff found</td></tr>'
+          : staffRows.map(e => {
+              const st = statusMap[e.id];
+              const label = st ? st.lastAction : 'Not Arrived';
+              const cls = st ? st.status : 'absent';
+              const tm = st ? st.lastTime : '--';
+              return `<tr>
+                <td>${escapeHtml(e.id)}</td>
+                <td>${escapeHtml(dateLabel)}</td>
+                <td>${escapeHtml(e.name)}</td>
+                <td>${escapeHtml(e.dept)}</td>
+                <td><span class="badge ${cls}">${escapeHtml(label)}</span></td>
+                <td>${escapeHtml(tm)}</td>
+                <td>${escapeHtml(e.role || '-')}</td>
+              </tr>`;
+            }).join('');
+      } else if (activeFilter === 'absent') {
+        const absentees = statusList.filter(x =>
+          x.status === 'absent' &&
+          (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q))
+        );
+        tbody.innerHTML = absentees.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>'
+          : absentees.map(x => `
+              <tr>
+                <td>${escapeHtml(x.emp.id)}</td>
+                <td>${escapeHtml(dateLabel)}</td>
+                <td>${escapeHtml(x.emp.name)}</td>
+                <td>${escapeHtml(x.emp.dept)}</td>
+                <td><span class="badge absent">Absent</span></td>
+                <td>--</td>
+                <td>-</td>
+              </tr>
+            `).join('');
+      } else {
+        let rows = dayLogs;
+        if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
+        else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
+        else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
+        else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
+        else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
 
-    if (activeFilter === 'staff') {
-      const staffRows = activeEmps.filter(e =>
-        !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.dept.toLowerCase().includes(q)
-      );
-      tbody.innerHTML = staffRows.length === 0
-        ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No staff found</td></tr>'
-        : staffRows.map(e => {
-            const st = statusMap[e.id];
-            const label = st ? st.lastAction : 'Not Arrived';
-            const cls = st ? st.status : 'absent';
-            const tm = st ? st.lastTime : '--';
-            return `<tr>
-              <td>${escapeHtml(e.id)}</td>
-              <td>${escapeHtml(dateLabel)}</td>
-              <td>${escapeHtml(e.name)}</td>
-              <td>${escapeHtml(e.dept)}</td>
-              <td><span class="badge ${cls}">${escapeHtml(label)}</span></td>
-              <td>${escapeHtml(tm)}</td>
-              <td>${escapeHtml(e.role || '-')}</td>
-            </tr>`;
-          }).join('');
-      return;
+        if (q) {
+          rows = rows.filter(l =>
+            l.name.toLowerCase().includes(q) ||
+            l.empId.toLowerCase().includes(q) ||
+            l.dept.toLowerCase().includes(q) ||
+            l.action.toLowerCase().includes(q)
+          );
+        }
+
+        tbody.innerHTML = rows.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>'
+          : rows.map(l => `
+              <tr>
+                <td>${escapeHtml(l.empId)}</td>
+                <td>${escapeHtml(formatDisplayDate(l.date))}</td>
+                <td>${escapeHtml(l.name)}</td>
+                <td>${escapeHtml(l.dept)}</td>
+                <td><span class="badge ${badgeClass(l.action, l.exitReason)}">${escapeHtml(l.action)}</span></td>
+                <td>${escapeHtml(l.timestamp)}</td>
+                <td>${escapeHtml(l.exitReason)}</td>
+              </tr>
+            `).join('');
+      }
     }
-
-    if (activeFilter === 'absent') {
-      const absentees = statusList.filter(x =>
-        x.status === 'absent' &&
-        (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q))
-      );
-      tbody.innerHTML = absentees.length === 0
-        ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>'
-        : absentees.map(x => `
-            <tr>
-              <td>${escapeHtml(x.emp.id)}</td>
-              <td>${escapeHtml(dateLabel)}</td>
-              <td>${escapeHtml(x.emp.name)}</td>
-              <td>${escapeHtml(x.emp.dept)}</td>
-              <td><span class="badge absent">Absent</span></td>
-              <td>--</td>
-              <td>-</td>
-            </tr>
-          `).join('');
-      return;
-    }
-
-    let rows = dayLogs;
-    if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
-    else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
-    else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
-    else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
-    else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
-
-    if (q) {
-      rows = rows.filter(l =>
-        l.name.toLowerCase().includes(q) ||
-        l.empId.toLowerCase().includes(q) ||
-        l.dept.toLowerCase().includes(q) ||
-        l.action.toLowerCase().includes(q)
-      );
-    }
-
-    tbody.innerHTML = rows.length === 0
-      ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>'
-      : rows.map(l => `
-          <tr>
-            <td>${escapeHtml(l.empId)}</td>
-            <td>${escapeHtml(formatDisplayDate(l.date))}</td>
-            <td>${escapeHtml(l.name)}</td>
-            <td>${escapeHtml(l.dept)}</td>
-            <td><span class="badge ${badgeClass(l.action, l.exitReason)}">${escapeHtml(l.action)}</span></td>
-            <td>${escapeHtml(l.timestamp)}</td>
-            <td>${escapeHtml(l.exitReason)}</td>
-          </tr>
-        `).join('');
 
     syncFilterUI();
     updateNetUI();
   }
 
-  // Events
   document.querySelectorAll('.kpi-card[data-kpi]').forEach(card => {
-    card.addEventListener('click', () => toggleFilter(card.dataset.kpi || 'all'));
+    card.addEventListener('click', () => toggleFilter(card.dataset.kpi || 'all', card));
   });
   document.querySelectorAll('.filter-pill').forEach(pill => {
-    pill.addEventListener('click', () => toggleFilter(pill.dataset.filter || 'all'));
+    pill.addEventListener('click', () => toggleFilter(pill.dataset.filter || 'all', pill));
   });
 
   if ($('searchInput')) $('searchInput').addEventListener('input', renderDesktop);
@@ -498,7 +494,6 @@
   window.addEventListener('online', () => { updateNetUI(); pullSheetData(false); });
   window.addEventListener('offline', updateNetUI);
 
-  // Init
   applyTheme(localStorage.getItem(KEYS.DARK) === '1');
   applyZoom();
   updateTimingUI();
