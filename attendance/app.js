@@ -76,6 +76,18 @@
     h = h % 12 || 12;
     return `${String(h).padStart(2, '0')}:${m} ${ap}`;
   }
+  function time12To24(ts) {
+    const m = String(ts || '').trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)$/i);
+    if (!m) return '';
+    let h = parseInt(m[1], 10);
+    const ap = m[3].toUpperCase();
+    if (ap === 'PM' && h < 12) h += 12;
+    if (ap === 'AM' && h === 12) h = 0;
+    return `${String(h).padStart(2, '0')}:${m[2]}`;
+  }
+  function normTime(ts) {
+    return String(ts || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
   function dateToHHMM(dateObj) {
     return `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
   }
@@ -107,6 +119,7 @@
 
   let selectedAction = isMobileUI ? 'Clock In' : null;
   let selectedExitReason = 'Personal';
+  let selectedBulkIds = new Set();
   let activeFilter = 'all';
   let totalStaffSelected = false;
   let lastRecordedUid = null;
@@ -156,7 +169,7 @@
     });
   }
 
-  function setBanner(text, ok, time = '') {
+  function setBanner(text, ok, time = '', autoReset = false) {
     const banner = $('lastScanBanner') || $('banner');
     const bText = $('lastScanText') || $('bannerText');
     const bTime = $('lastScanTime') || $('bannerTime');
@@ -164,21 +177,52 @@
     if (bText) bText.textContent = text;
     if (bTime) bTime.textContent = time;
     beep(ok);
+    clearTimeout(setBanner._timer);
+    if (autoReset && isMobileUI) {
+      setBanner._timer = setTimeout(() => {
+        if (banner) banner.classList.remove('error');
+        if (bText) bText.textContent = 'Ready to scan';
+        if (bTime) bTime.textContent = '';
+      }, 2800);
+    }
   }
 
   function checkSequence(list) {
-    const byTime = (a, b) => (a.time24 || '').localeCompare(b.time24 || '') || (a.stamp || 0) - (b.stamp || 0);
-    let inn = false, out = false, brk = false, gate = false;
+    const byTime = (a, b) => (a.time24 || time12To24(a.timestamp) || '').localeCompare(b.time24 || time12To24(b.timestamp) || '') || (a.stamp || 0) - (b.stamp || 0);
+    let clockInCount = 0;
+    let clockOutCount = 0;
+    let onBreak = false;
+    let gateOut = false;
+
     for (const p of [...list].sort(byTime)) {
-      const a = p.action;
-      if (a === 'Clock In') { if (inn) return 'Aaj ka Clock In ho chuka hai'; inn = true; continue; }
-      if (!inn) return 'Pehle Clock In karein';
-      if (out) return a === 'Clock Out' ? 'Clock Out ho chuka hai' : 'Clock Out ke baad entry nahi ho sakti';
-      if (a === 'Clock Out') { if (brk) return 'Pehle Break Out karein'; if (gate) return 'Pehle Gate In karein'; out = true; }
-      if (a === 'Break') { if (brk) return 'Break pehle se chal raha hai'; if (gate) return 'Pehle Gate In karein'; brk = true; }
-      if (a === 'Break Out') { if (!brk) return 'Pehle Break karein'; brk = false; }
-      if (a === 'Gate Out') { if (gate) return 'Gate Out pehle se hai'; if (brk) return 'Pehle Break Out karein'; gate = true; }
-      if (a === 'Gate In') { if (!gate) return 'Pehle Gate Out karein'; gate = false; }
+      const a = String(p.action || '').trim();
+      if (a === 'Clock In') {
+        if (clockInCount >= 1) return 'Aaj ka Clock In pehle hi ho chuka hai';
+        clockInCount = 1;
+        continue;
+      }
+      if (clockInCount === 0) return 'Pehle Clock In karein';
+      if (clockOutCount >= 1) return 'Clock Out ke baad entry nahi ho sakti';
+
+      if (a === 'Break') {
+        if (gateOut) return 'Pehle Gate In karein';
+        if (onBreak) return 'Break pehle se chal raha hai';
+        onBreak = true;
+      } else if (a === 'Break Out') {
+        if (!onBreak) return 'Pehle Break karein';
+        onBreak = false;
+      } else if (a === 'Gate Out') {
+        if (onBreak) return 'Pehle Break Out karein';
+        if (gateOut) return 'Gate Out pehle se hai, pehle Gate In karein';
+        gateOut = true;
+      } else if (a === 'Gate In') {
+        if (!gateOut) return 'Pehle Gate Out karein';
+        gateOut = false;
+      } else if (a === 'Clock Out') {
+        if (onBreak) return 'Pehle Break Out karein';
+        if (gateOut) return 'Pehle Gate In karein';
+        clockOutCount = 1;
+      }
     }
     return '';
   }
@@ -310,6 +354,36 @@
     renderAll(true);
   }
 
+  async function sendDeleteToSheet(rec) {
+    const payload = {
+      type: 'deleteAttendance',
+      uid: 'del-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      record: {
+        empId: rec.empId,
+        date: rec.date,
+        action: rec.action,
+        timestamp: rec.timestamp
+      }
+    };
+    if (!scriptUrl) return;
+    if (navigator.onLine) {
+      try {
+        await fetch(scriptUrl, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'deleteAttendance', record: payload.record })
+        });
+      } catch (e) {
+        offlineQueue.push(payload);
+        saveState();
+      }
+    } else {
+      offlineQueue.push(payload);
+      saveState();
+    }
+    updateNetUI();
+  }
+
   function renderAll(force = false) {
     const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
     const q = $('searchInput') ? $('searchInput').value.trim().toLowerCase() : '';
@@ -353,24 +427,29 @@
       const feedEl = $('feedList');
       if (isMobileUI) {
         if (dayLogs.length === 0) {
-          feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>';
+          feedEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:14px;font-size:13px;">No punches today</div>';
         } else {
-          feedEl.replaceChildren(...dayLogs.slice(0, 6).map(l => {
+          feedEl.replaceChildren(...dayLogs.map(l => {
             const item = makeEl('div', 'feed-item');
             const metaInfo = ACTIONS_META.find(a => a[0] === l.action);
             item.style.setProperty('--tone', metaInfo ? metaInfo[2] : '#64748b');
             const main = makeEl('div', 'feed-main');
-            main.append(makeEl('div', 'feed-name', l.name), makeEl('div', 'feed-sub', `${l.empId} • ${l.dept}${l.note ? ' • Manual' : ''}`));
+            main.append(makeEl('div', 'feed-name', l.name), makeEl('div', 'feed-sub', `${l.empId} • ${l.dept}${l.note ? ' • ' + l.note : ''}`));
             const meta = makeEl('div', 'feed-meta');
-            meta.append(makeEl('span', 'badge ' + badgeClass(l.action, l.exitReason), l.action), makeEl('div', 'feed-time', l.timestamp));
+            const actionLabel = l.action || 'Clock In';
+            meta.append(makeEl('span', 'badge ' + badgeClass(actionLabel, l.exitReason), actionLabel), makeEl('div', 'feed-time', l.timestamp));
             const del = makeEl('button', 'del-btn', '×');
-            del.onclick = () => {
-              const rest = dayLogs.filter(x => x.empId === l.empId && x !== l);
-              if (checkSequence(rest)) { setBanner('Pehle is ke baad wali entry delete karein', false); return; }
-              if (!confirm(`${l.name} ki ${l.action} entry delete karein?`)) return;
+            del.type = 'button';
+            del.onclick = async () => {
+              const rest = logs.filter(x => x.date === l.date && x.empId === l.empId && x !== l);
+              if (checkSequence(rest)) { setBanner('Pehle is ke baad wali entry delete karein', false, '', false); return; }
+              if (!confirm(`${l.name} ki ${actionLabel} entry delete karein?`)) return;
               logs = logs.filter(x => x !== l);
+              offlineQueue = offlineQueue.filter(q => q.uid !== l.uid);
               saveState();
               renderAll(true);
+              await sendDeleteToSheet(l);
+              showToast('Entry deleted');
             };
             const initials = (l.name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
             item.append(makeEl('span', 'feed-avatar', initials), main, meta, del);
@@ -418,6 +497,39 @@
     updateNetUI();
   }
 
+  function renderBulkList() {
+    const listEl = $('bulkList');
+    if (!listEl) return;
+    const q = $('bulkSearch') ? $('bulkSearch').value.trim().toLowerCase() : '';
+    const active = employees.filter(isEmployeeActive).filter(e =>
+      !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || (e.dept || '').toLowerCase().includes(q)
+    );
+    if (active.length === 0) {
+      listEl.innerHTML = '<div style="text-align:center;color:var(--muted);padding:12px;font-size:12.5px;">No matching employees</div>';
+    } else {
+      listEl.replaceChildren(...active.map(e => {
+        const row = makeEl('label', 'bulk-item');
+        const info = makeEl('div');
+        info.append(makeEl('div', 'feed-name', `${e.id} • ${e.name}`), makeEl('div', 'feed-sub', `${e.dept} • ${e.role || 'Operator'}`));
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = selectedBulkIds.has(e.id);
+        cb.onchange = () => {
+          if (cb.checked) selectedBulkIds.add(e.id);
+          else selectedBulkIds.delete(e.id);
+          updateBulkCount();
+        };
+        row.append(info, cb);
+        return row;
+      }));
+    }
+    updateBulkCount();
+  }
+
+  function updateBulkCount() {
+    if ($('bulkCount')) $('bulkCount').textContent = `${selectedBulkIds.size} selected`;
+  }
+
   function normalizeSheetLogs(payload) {
     const rawRows = Array.isArray(payload) ? payload : (payload && (payload.records || payload.logs || payload.attendance || payload.rows)) || [];
     if (!Array.isArray(rawRows)) return null;
@@ -437,7 +549,7 @@
         dept: String(r.dept || r['Department / Section'] || (emp && emp.dept) || 'General').trim(),
         action,
         timestamp,
-        time24: String(r.time24 || '').trim(),
+        time24: String(r.time24 || time12To24(timestamp) || '').trim(),
         exitReason: String(r.exitReason || r.reason || r['Exit Reason'] || '-').trim() || '-',
         note: String(r.note || r.notes || '').trim(),
         lateIn: lateRaw.includes('LATE') ? 'LATE' : 'On Time',
@@ -481,12 +593,20 @@
 
       const parsed = normalizeSheetLogs(data);
       if (parsed) {
-        const queuedIds = new Set(offlineQueue.map(q => q.uid));
+        const pendingDeletes = offlineQueue.filter(q => q.type === 'deleteAttendance').map(q => q.record);
+        const filteredSheet = parsed.filter(r => !pendingDeletes.some(d =>
+          normalizeId(d.empId) === r.empId &&
+          d.date === r.date &&
+          String(d.action || '').toLowerCase() === r.action.toLowerCase() &&
+          normTime(d.timestamp) === normTime(r.timestamp)
+        ));
+        const queuedIds = new Set(offlineQueue.filter(q => q.type !== 'deleteAttendance').map(q => q.uid));
         const localPending = logs.filter(l => queuedIds.has(l.uid));
-        logs = [...localPending, ...parsed.slice().reverse()];
+        logs = [...localPending, ...filteredSheet.slice().reverse()];
       }
       saveState();
       populateDeptDropdown();
+      renderBulkList();
       renderStaff();
       renderAll(true);
       if (!silent) showToast('Live sheet synced');
@@ -497,13 +617,13 @@
     }
   }
 
-  function recordPunch(rawId, overrideAction, overrideTime24, overrideReason, note = '') {
+  function recordPunch(rawId, overrideAction, overrideTime24, overrideReason, note = '', quietBanner = false) {
     const cleanId = normalizeId(rawId);
     const act = overrideAction || selectedAction;
     if (!act) { showToast('Select an action first'); return false; }
     const emp = employees.find(e => e.id.toUpperCase() === cleanId);
     if (!emp || !isEmployeeActive(emp)) {
-      setBanner(`Employee active nahi hai: ${cleanId}`, false);
+      if (!quietBanner) setBanner(`Employee active nahi hai: ${cleanId}`, false, '', false);
       showToast(`Employee active nahi hai: ${cleanId}`);
       return false;
     }
@@ -517,21 +637,19 @@
     const isLate = act === 'Clock In' && minsNow > shiftStart;
 
     const rec = {
-      uid: 'p-' + Date.now(), empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
+      uid: 'p-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+      empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
       action: act, timestamp, time24, stamp: Date.now(), mode: navigator.onLine ? 'Online' : 'Offline',
       exitReason, note: note || '', lateIn: isLate ? 'LATE' : 'On Time', lateMins: isLate ? minsNow - shiftStart : 0
     };
 
-    if (isMobileUI) {
-      const mine = logs.filter(l => l.date === rec.date && l.empId === emp.id);
-      const old = note && /^Clock/.test(act) ? mine.find(p => p.action === act) : null;
-      const next = [...mine.filter(p => p !== old), rec];
-      const problem = checkSequence(next);
-      if (problem) { setBanner(`${emp.name}: ${problem}`, false); return false; }
-      if (old) {
-        if (!confirm(`${emp.name} ka ${act} ${old.timestamp} par hai. ${timestamp} se badal dein?`)) return false;
-        logs = logs.filter(p => p !== old);
-      }
+    const mine = logs.filter(l => l.date === rec.date && l.empId === emp.id);
+    const next = [...mine, rec];
+    const problem = checkSequence(next);
+    if (problem) {
+      if (!quietBanner) setBanner(`${emp.name}: ${problem}`, false, '', false);
+      showToast(`${emp.name}: ${problem}`);
+      return false;
     }
 
     logs.unshift(rec);
@@ -540,55 +658,21 @@
     saveState();
     renderAll(true);
 
-    setBanner(`${emp.name}: ${act}`, true, timestamp);
-    if ($('adjustTimeInput')) $('adjustTimeInput').value = rec.time24;
-    if ($('adjustBar')) $('adjustBar').classList.add('open');
-    if ($('manualQrInput')) $('manualQrInput').value = '';
+    if (!quietBanner) setBanner(`${emp.name}: ${act}`, true, timestamp, true);
     if ($('codeInput')) $('codeInput').value = '';
     if (navigator.onLine && scriptUrl) syncOfflineQueue(false);
     return true;
   }
 
-  document.querySelectorAll('.adjust-controls [data-mins]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const delta = parseInt(btn.dataset.mins, 10);
-      const cur = hhmmToMins($('adjustTimeInput').value, new Date().getHours() * 60 + new Date().getMinutes());
-      const next = (cur + delta + 1440) % 1440;
-      $('adjustTimeInput').value = `${String(Math.floor(next / 60)).padStart(2, '0')}:${String(next % 60).padStart(2, '0')}`;
-    });
-  });
-
-  if ($('adjustSaveBtn')) {
-    $('adjustSaveBtn').addEventListener('click', () => {
-      if (!lastRecordedUid) return;
-      const hhmm = $('adjustTimeInput').value;
-      if (!hhmm) return;
-      const rec = logs.find(x => x.uid === lastRecordedUid);
-      if (!rec) return;
-      rec.time24 = hhmm;
-      rec.timestamp = hhmmTo12(hhmm);
-      const shiftStart = hhmmToMins(shiftTiming.start, 540);
-      const mins = hhmmToMins(hhmm, 0);
-      rec.lateIn = (rec.action === 'Clock In' && mins > shiftStart) ? 'LATE' : 'On Time';
-      rec.lateMins = rec.lateIn === 'LATE' ? mins - shiftStart : 0;
-      saveState();
-      renderAll(true);
-      if ($('lastScanTime')) $('lastScanTime').textContent = rec.timestamp;
-      showToast(`Time updated: ${rec.timestamp}`);
-    });
-  }
-
   function showCameraBox(show) {
-    if ($('cameraActive')) $('cameraActive').style.display = show ? 'block' : 'none';
     if ($('cameraBox')) $('cameraBox').classList.toggle('open', show);
   }
 
   async function startCamera() {
     showCameraBox(true);
-    const camLabel = $('camModeText') || $('camText');
-    if (camLabel) camLabel.textContent = isMobileUI ? `Scan: ${selectedAction || 'QR'}` : `Scanning: ${selectedAction || 'QR'}`;
+    if ($('camText')) $('camText').textContent = `Scan: ${selectedAction || 'QR'}`;
     if (typeof Html5Qrcode === 'undefined') {
-      if (isMobileUI) setBanner('Scanner load nahi hua, internet check karein', false);
+      setBanner('Scanner load nahi hua, internet check karein', false, '', false);
       showCameraBox(false);
       return;
     }
@@ -597,18 +681,10 @@
       if (isScanning) return;
       await html5QrScanner.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: isMobileUI ? 150 : { width: 170, height: 170 } },
+        { fps: 10, qrbox: 150 },
         (txt) => {
           const id = normalizeId(txt);
-          if (isMobileUI) {
-            stopCamera();
-            recordPunch(id);
-            return;
-          }
-          const key = `${id}_${selectedAction || ''}`;
-          if (key === lastScannedKey && (Date.now() - lastScanLock) < 60000) return;
-          lastScannedKey = key;
-          lastScanLock = Date.now();
+          stopCamera();
           recordPunch(id);
         },
         () => {}
@@ -616,7 +692,7 @@
       isScanning = true;
     } catch (e) {
       showCameraBox(false);
-      if (isMobileUI) setBanner('Camera on nahi hua, permission check karein', false);
+      setBanner('Camera on nahi hua, permission check karein', false, '', false);
     }
   }
 
@@ -637,18 +713,25 @@
       return;
     }
     isSyncing = true;
-    const batch = offlineQueue.slice();
+    const deletes = offlineQueue.filter(q => q.type === 'deleteAttendance');
+    const batch = offlineQueue.filter(q => q.type !== 'deleteAttendance');
     try {
+      for (const d of deletes) {
+        await fetch(scriptUrl, {
+          method: 'POST', mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain' },
+          body: JSON.stringify({ action: 'deleteAttendance', record: d.record })
+        });
+      }
       if (batch.length > 0) {
         await fetch(scriptUrl, {
           method: 'POST', mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain' },
           body: JSON.stringify({ action: 'batchAttendance', records: batch })
         });
-        const ids = new Set(batch.map(r => r.uid));
-        offlineQueue = offlineQueue.filter(r => !ids.has(r.uid));
-        saveState();
       }
+      offlineQueue = [];
+      saveState();
       await pullSheetAttendance(!showFeedback);
     } catch (e) {
       if (showFeedback) showToast('Sync failed');
@@ -677,47 +760,27 @@
         same ? stopCamera() : startCamera();
       };
       $('actions').append(b);
-      if ($('mAction')) $('mAction').append(new Option(name, name));
     });
-    if ($('mAction')) {
-      $('mAction').prepend(new Option('Section chunein', '', true, true));
-      $('mAction').onchange = () => {
-        if ($('mGate')) $('mGate').hidden = $('mAction').value !== 'Gate Out';
-      };
-    }
     selectMobileAction(selectedAction);
-  } else {
-    document.querySelectorAll('.act-card').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const act = btn.dataset.action;
-        document.querySelectorAll('.act-card').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        selectedAction = act;
-        if ($('reasonBox')) $('reasonBox').style.display = act === 'Gate Out' ? 'block' : 'none';
-        if (isScanning && $('camModeText')) $('camModeText').textContent = `Scanning: ${act}`;
-      });
-    });
   }
 
-  const camToggleBtn = $('toggleCamBtn') || $('camBtn');
-  if (camToggleBtn) camToggleBtn.addEventListener('click', () => isScanning ? stopCamera() : startCamera());
-  const camStopBtn = $('stopCamBtn') || $('stopBtn');
-  if (camStopBtn) camStopBtn.addEventListener('click', stopCamera);
+  document.querySelectorAll('.mode-btn[data-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.mode;
+      document.querySelectorAll('.mode-btn[data-mode]').forEach(b => b.classList.toggle('active', b === btn));
+      if ($('qrModePanel')) $('qrModePanel').classList.toggle('open', mode === 'qr');
+      if ($('noQrModePanel')) $('noQrModePanel').classList.toggle('open', mode === 'noqr');
+      if (mode === 'noqr') {
+        stopCamera();
+        if ($('bulkTime') && !$('bulkTime').value) $('bulkTime').value = dateToHHMM(new Date());
+        renderBulkList();
+      }
+    });
+  });
 
-  if ($('reasonPersonalBtn')) {
-    $('reasonPersonalBtn').addEventListener('click', () => {
-      selectedExitReason = 'Personal';
-      $('reasonPersonalBtn').className = 'reason-btn active-personal';
-      $('reasonFactoryBtn').className = 'reason-btn';
-    });
-  }
-  if ($('reasonFactoryBtn')) {
-    $('reasonFactoryBtn').addEventListener('click', () => {
-      selectedExitReason = 'Factory Work';
-      $('reasonFactoryBtn').className = 'reason-btn active-factory';
-      $('reasonPersonalBtn').className = 'reason-btn';
-    });
-  }
+  if ($('camBtn')) $('camBtn').addEventListener('click', () => isScanning ? stopCamera() : startCamera());
+  if ($('stopBtn')) $('stopBtn').addEventListener('click', stopCamera);
+
   document.querySelectorAll('.reason-btn[data-reason]').forEach(btn => {
     btn.addEventListener('click', () => {
       selectedExitReason = btn.dataset.reason;
@@ -727,18 +790,6 @@
     });
   });
 
-  if ($('verifyBtn')) {
-    $('verifyBtn').addEventListener('click', () => {
-      if (!selectedAction) {
-        selectedAction = 'Clock In';
-        const btn = document.querySelector('.act-card[data-action="Clock In"]');
-        if (btn) btn.classList.add('active');
-      }
-      recordPunch($('manualQrInput').value);
-    });
-  }
-  if ($('manualQrInput')) $('manualQrInput').addEventListener('keydown', e => { if (e.key === 'Enter' && $('verifyBtn')) $('verifyBtn').click(); });
-
   const submitMobileCode = () => {
     const code = $('codeInput').value.trim();
     if (code && recordPunch(code)) stopCamera();
@@ -746,40 +797,36 @@
   if ($('submitBtn')) $('submitBtn').addEventListener('click', submitMobileCode);
   if ($('codeInput')) $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitMobileCode(); });
 
-  if ($('manualBtn') && $('manualForm')) {
-    const closeManual = () => {
-      $('manualForm').reset();
-      if ($('mGate')) $('mGate').hidden = true;
-      $('manualForm').classList.remove('open');
-      if ($('manualSign')) $('manualSign').textContent = '+';
-    };
-    $('manualBtn').addEventListener('click', () => {
-      if ($('manualForm').classList.contains('open')) return closeManual();
-      stopCamera();
-      $('manualForm').classList.add('open');
-      if ($('manualSign')) $('manualSign').textContent = '−';
-      if ($('mTime')) $('mTime').value = dateToHHMM(new Date());
+  if ($('bulkSearch')) $('bulkSearch').addEventListener('input', renderBulkList);
+  if ($('bulkClearBtn')) {
+    $('bulkClearBtn').addEventListener('click', () => {
+      selectedBulkIds.clear();
+      renderBulkList();
     });
-    $('manualForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const note = $('mNote').value.trim();
-      if (!note) return setBanner('Wajah likhna zaroori hai', false);
-      if ($('mTime').value > dateToHHMM(new Date())) return setBanner('Aane wala time nahi likh sakte', false);
-      if (recordPunch($('mCode').value, $('mAction').value, $('mTime').value, $('mGate') ? $('mGate').value : 'Personal', note)) closeManual();
+  }
+  if ($('bulkSubmitBtn')) {
+    $('bulkSubmitBtn').addEventListener('click', () => {
+      if (selectedBulkIds.size === 0) return showToast('Kam az kam 1 employee select karein');
+      const timeVal = ($('bulkTime') && $('bulkTime').value) || dateToHHMM(new Date());
+      if (timeVal > dateToHHMM(new Date())) return setBanner('Aane wala time nahi likh sakte', false, '', false);
+      const noteVal = ($('bulkNote') && $('bulkNote').value.trim()) || 'No QR';
+      let okCount = 0;
+      const ids = Array.from(selectedBulkIds);
+      ids.forEach(id => {
+        if (recordPunch(id, selectedAction, timeVal, selectedExitReason, noteVal, true)) okCount++;
+      });
+      selectedBulkIds.clear();
+      if ($('bulkNote')) $('bulkNote').value = '';
+      renderBulkList();
+      if (okCount > 0) {
+        setBanner(`${okCount} employees: ${selectedAction}`, true, hhmmTo12(timeVal), true);
+        showToast(`${okCount} entries saved`);
+      }
     });
   }
 
-  if ($('searchInput')) $('searchInput').addEventListener('input', () => renderAll(true));
-  if (dateFilterEl) dateFilterEl.addEventListener('change', () => renderAll(true));
-
-  document.querySelectorAll('.filter-pill').forEach(pill => {
-    pill.addEventListener('click', () => {
-      totalStaffSelected = false;
-      setActiveFilter(pill.dataset.filter);
-    });
-  });
-
   function openMobileModal(kind) {
+    populateDeptDropdown();
     const statusMap = getStatusMap(todayISO());
     const filtered = employees.filter(e => {
       if (!isEmployeeActive(e)) return false;
@@ -789,22 +836,22 @@
       if (kind === 'absent') return s === 'absent';
       return true;
     });
-    if ($('modalTitle')) $('modalTitle').textContent = { staff: 'Master Staff', total: 'Total', present: 'Present', absent: 'Absent' }[kind] || 'Staff';
+    if ($('modalTitle')) $('modalTitle').textContent = { staff: 'Master Staff (Active Only)', total: 'Total Staff', present: 'Present Staff', absent: 'Absent Staff' }[kind] || 'Staff';
     if ($('staffForm')) $('staffForm').style.display = kind === 'staff' ? 'flex' : 'none';
     if ($('modalList')) {
       $('modalList').replaceChildren(...filtered.map(s => {
         const row = makeEl('div', 'm-row');
-        row.append(makeEl('span', 'feed-name', s.name), makeEl('span', 'feed-sub', `${s.id} • ${s.dept}`));
-        if (kind === 'staff') {
-          const del = makeEl('button', 'btn-danger', 'Remove');
-          del.onclick = () => {
-            if (!confirm(`${s.name} ko remove karein?`)) return;
-            employees = employees.filter(x => x !== s);
-            saveState();
-            renderAll(true);
-            openMobileModal(kind);
-          };
-          row.append(del);
+        const meta = makeEl('div', 'staff-meta');
+        meta.append(
+          makeEl('span', 'staff-id', s.id),
+          makeEl('span', 'staff-name', s.name),
+          makeEl('span', 'staff-role', `• ${s.role || 'Operator'}`)
+        );
+        row.append(meta);
+        if (kind !== 'staff') {
+          const st = statusMap[s.id] ? statusMap[s.id].lastAction : 'Not Arrived';
+          const stCls = statusMap[s.id] ? statusMap[s.id].status : 'absent';
+          row.append(makeEl('span', 'badge ' + stCls, st));
         }
         return row;
       }));
@@ -815,46 +862,14 @@
   document.querySelectorAll('[data-kpi]').forEach(card => {
     card.addEventListener('click', (e) => {
       e.preventDefault();
-      const kpi = card.dataset.kpi;
-      if (isMobileUI) { openMobileModal(kpi); return; }
-      if (kpi !== 'total') {
-        totalStaffSelected = false;
-        if (activeFilter === kpi) {
-          setActiveFilter('all');
-        } else {
-          setActiveFilter(kpi);
-        }
-        return;
-      }
-      totalStaffSelected = !totalStaffSelected;
-      syncFilterUI();
-      if (!totalStaffSelected) return;
-      const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
-      const statusMap = getStatusMap(d);
-      const activeItems = employees
-        .filter(isEmployeeActive)
-        .map(e => statusMap[e.id] || { emp: e, status: 'absent', lastAction: 'Not Arrived' });
-      if ($('kpiModalTitle')) $('kpiModalTitle').textContent = `Active Staff (${activeItems.length})`;
-      if ($('kpiModalBody')) {
-        $('kpiModalBody').innerHTML = activeItems.length === 0
-          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No active employees found</div>'
-          : activeItems.map(x => `<div class="m-row"><div><strong>${x.emp.name}</strong><div style="font-size:11px;color:var(--muted);">${x.emp.id} &bull; ${x.emp.dept}</div></div><span class="badge ${x.status}">${x.lastAction}</span></div>`).join('');
-      }
-      if ($('kpiModal')) $('kpiModal').classList.add('open');
+      openMobileModal(card.dataset.kpi);
     });
   });
 
-  function renderStaff() {
-    if (!$('staffListContainer')) return;
-    const activeList = employees.filter(isEmployeeActive);
-    $('staffListContainer').innerHTML = activeList.length === 0
-      ? '<div style="text-align:center;color:var(--muted);padding:12px;font-size:12px;">No active employees found</div>'
-      : activeList.map(e => `<div class="m-row"><div><strong>${e.name}</strong> (${e.id})<div style="font-size:11px;color:var(--muted);">${e.dept}${e.role ? ' &bull; ' + e.role : ''}</div></div><span class="badge working">Active</span></div>`).join('');
-  }
-  if ($('openStaffBtn')) $('openStaffBtn').addEventListener('click', () => { populateDeptDropdown(); renderStaff(); $('staffModal').classList.add('open'); });
+  function renderStaff() {}
   if ($('staffBtn')) $('staffBtn').addEventListener('click', () => openMobileModal('staff'));
-  if ($('addStaffForm')) {
-    $('addStaffForm').addEventListener('submit', async e => {
+  if ($('staffForm')) {
+    $('staffForm').addEventListener('submit', async e => {
       e.preventDefault();
       const name = ($('newEmpName') ? $('newEmpName').value.trim() : '');
       const fatherName = ($('newEmpFather') ? $('newEmpFather').value.trim() : '');
@@ -867,9 +882,9 @@
       employees.push(newEmp);
       saveState();
       e.target.reset();
-      populateDeptDropdown();
-      renderStaff();
+      renderBulkList();
       renderAll(true);
+      openMobileModal('staff');
       if (navigator.onLine && scriptUrl) {
         try {
           await fetch(scriptUrl, {
@@ -886,97 +901,18 @@
       }
     });
   }
-  if ($('staffForm')) {
-    $('staffForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const id = normalizeId($('sId').value);
-      if (employees.some(s => s.id === id)) return alert('Yeh Employee Code pehle se hai');
-      employees.push({ id, name: $('sName').value.trim(), dept: $('sDept').value.trim(), role: 'Operator', status: 'Active' });
-      saveState();
-      renderAll(true);
-      e.target.reset();
-      openMobileModal('staff');
-    });
-  }
 
-  if ($('openSettingsBtn')) {
-    $('openSettingsBtn').addEventListener('click', () => {
-      if ($('scriptUrlInput')) $('scriptUrlInput').value = scriptUrl;
-      $('settingsModal').classList.add('open');
-    });
-  }
-  if ($('saveSettingsBtn')) {
-    $('saveSettingsBtn').addEventListener('click', () => {
-      shiftTiming.start = $('shiftStartInput').value || '09:00';
-      shiftTiming.end = $('shiftEndInput').value || '18:00';
-      scriptUrl = $('scriptUrlInput').value.trim() || DEFAULT_SCRIPT_URL;
-      saveState();
-      updateTimingUI();
-      renderAll(true);
-      $('settingsModal').classList.remove('open');
-      showToast('Settings saved');
-    });
-  }
-  if ($('manualSyncBtn')) $('manualSyncBtn').addEventListener('click', () => syncOfflineQueue(true));
   if ($('syncPill')) $('syncPill').addEventListener('click', () => syncOfflineQueue(true));
-  if ($('resetDemoBtn')) {
-    $('resetDemoBtn').addEventListener('click', () => {
-      employees = [];
-      departments = [];
-      logs = [];
-      offlineQueue = [];
-      saveState();
-      populateDeptDropdown();
-      renderStaff();
-      renderAll(true);
-      pullSheetAttendance(false);
-      showToast('Cache cleared, syncing sheet');
-    });
-  }
   document.querySelectorAll('[data-close]').forEach(closeEl => {
     closeEl.addEventListener('click', () => {
-      if (closeEl.dataset.close) {
-        const modal = $(closeEl.dataset.close);
-        if (modal) modal.classList.remove('open');
-        if (closeEl.dataset.close === 'kpiModal') {
-          totalStaffSelected = false;
-          syncFilterUI();
-        }
-      } else if ($('modal')) {
-        $('modal').classList.remove('open');
-      }
+      if ($('modal')) $('modal').classList.remove('open');
     });
   });
 
-  if ($('exportExcelBtn')) {
-    $('exportExcelBtn').addEventListener('click', () => {
-      const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
-      const rows = logs.filter(l => l.date === d);
-      const html = `<table><thead><tr><th>QR / EMP ID</th><th>Date</th><th>Employee Name</th><th>Department</th><th>Action</th><th>Timestamp</th><th>Exit Reason</th></tr></thead><tbody>${rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td>${l.action}</td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('')}</tbody></table>`;
-      const blob = new Blob([`\ufeff<html><head><meta charset="utf-8"></head><body>${html}</body></html>`], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Trescon_Attendance_${d}.xls`;
-      a.click();
-      showToast('Excel exported');
-    });
-  }
-  if ($('exportBtn')) {
-    $('exportBtn').addEventListener('click', () => {
-      const rows = [['Date', 'Code', 'Name', 'Dept', 'Action', 'Time', 'Gate Reason', 'Manual Note'],
-        ...logs.map(p => [p.date, p.empId, p.name, p.dept, p.action, p.timestamp, p.exitReason || '', p.note || ''])];
-      const csv = rows.map(r => r.map(v => `"${String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g, '""')}"`).join(',')).join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-      a.download = `attendance-${todayISO()}.csv`;
-      a.click();
-      showToast('CSV exported');
-    });
-  }
-  if ($('printBtn')) $('printBtn').addEventListener('click', () => window.print());
   if (isMobileUI) document.addEventListener('visibilitychange', () => document.hidden ? stopCamera() : renderAll(true));
 
   populateDeptDropdown();
+  renderBulkList();
   renderAll(true);
   updateLiveClock();
   setInterval(updateLiveClock, 1000);
