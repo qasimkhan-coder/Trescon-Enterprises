@@ -228,7 +228,7 @@
       card.classList.toggle('active-kpi', isActive);
       card.style.borderColor = isActive ? tone : '';
       card.style.outline = 'none';
-      card.style.boxShadow = isActive ? `inset 0 0 0 1px ${tone}` : 'none';
+      card.style.boxShadow = 'none';
     });
   }
 
