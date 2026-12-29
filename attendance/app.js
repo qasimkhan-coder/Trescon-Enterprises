@@ -2,15 +2,6 @@
   'use strict';
 
   const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec';
-  const DEFAULT_EMPLOYEES = [
-    { id: 'EMP-101', name: 'Usman Tariq', dept: 'Leather Dept', role: 'Operator', status: 'Active' },
-    { id: 'EMP-102', name: 'Ali Hassan', dept: 'Stitching', role: 'Operator', status: 'Active' },
-    { id: 'EMP-103', name: 'Bilal Ahmed', dept: 'Cutting', role: 'Operator', status: 'Active' },
-    { id: 'EMP-104', name: 'Zainab Bibi', dept: 'Finishing', role: 'Operator', status: 'Active' },
-    { id: 'EMP-105', name: 'Hamza Raza', dept: 'Packing', role: 'Operator', status: 'Active' },
-    { id: 'EMP-106', name: 'Faisal Mehmood', dept: 'Quality Control', role: 'Inspector', status: 'Active' }
-  ];
-
   const ACTIONS_META = [
     ['Clock In', 'in', '#16a34a'],
     ['Clock Out', 'out', '#2563eb'],
@@ -84,17 +75,12 @@
     const id = String(raw || '').trim().toUpperCase();
     return /^\d+$/.test(id) ? 'EMP-' + id.padStart(3, '0') : id;
   }
-  function seedLogs() {
-    const d = todayISO();
-    return [
-      { uid: 's1', stamp: 1, empId: 'EMP-104', date: d, name: 'Zainab Bibi', dept: 'Finishing', action: 'Break', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', note: '', lateIn: 'On Time', lateMins: 0 },
-      { uid: 's2', stamp: 2, empId: 'EMP-101', date: d, name: 'Usman Tariq', dept: 'Leather Dept', action: 'Clock Out', timestamp: '07:27 PM', time24: '19:27', exitReason: '-', note: '', lateIn: 'On Time', lateMins: 0 },
-      { uid: 's3', stamp: 3, empId: 'EMP-103', date: d, name: 'Bilal Ahmed', dept: 'Cutting', action: 'Clock In', timestamp: '09:12 AM', time24: '09:12', exitReason: '-', note: '', lateIn: 'LATE', lateMins: 12 }
-    ];
+  function isEmployeeActive(emp) {
+    return String((emp && emp.status) || 'Active').trim().toLowerCase() === 'active';
   }
 
-  let employees = JSON.parse(localStorage.getItem(KEYS.EMPLOYEES) || 'null') || DEFAULT_EMPLOYEES.slice();
-  let logs = JSON.parse(localStorage.getItem(KEYS.LOGS) || 'null') || seedLogs();
+  let employees = JSON.parse(localStorage.getItem(KEYS.EMPLOYEES) || '[]');
+  let logs = JSON.parse(localStorage.getItem(KEYS.LOGS) || '[]');
   let offlineQueue = JSON.parse(localStorage.getItem(KEYS.QUEUE) || '[]');
   let scriptUrl = localStorage.getItem(KEYS.URL) || DEFAULT_SCRIPT_URL;
   let shiftTiming = JSON.parse(localStorage.getItem(KEYS.SHIFT) || 'null') || { start: '09:00', end: '18:00' };
@@ -108,8 +94,10 @@
   let html5QrScanner = null;
   let isScanning = false;
   let isSyncing = false;
+  let isPulling = false;
   let lastScanLock = 0;
   let lastScannedKey = '';
+  let lastRenderSig = '';
 
   function saveState() {
     localStorage.setItem(KEYS.EMPLOYEES, JSON.stringify(employees));
@@ -175,20 +163,6 @@
     return '';
   }
 
-  function triggerScreenButtonWave() {
-    const targets = document.querySelectorAll('button, .icon-btn, .zoom-btn, .filter-pill, .kpi-card');
-    targets.forEach((btn, idx) => {
-      btn.classList.remove('btn-wave');
-      void btn.offsetWidth;
-      btn.style.animationDelay = `${Math.min(idx * 18, 220)}ms`;
-      btn.classList.add('btn-wave');
-      setTimeout(() => {
-        btn.classList.remove('btn-wave');
-        btn.style.animationDelay = '';
-      }, 900);
-    });
-  }
-
   function applyZoom() {
     uiZoom = Math.min(1.25, Math.max(0.85, Number(uiZoom.toFixed(2))));
     document.documentElement.style.setProperty('--ui-scale', String(uiZoom));
@@ -200,23 +174,16 @@
   if ($('zoomValBtn')) $('zoomValBtn').addEventListener('click', () => { uiZoom = 1; applyZoom(); });
   applyZoom();
 
-  function applyTheme(dark, animate = false) {
+  function applyTheme(dark) {
     document.documentElement.classList.toggle('dark', dark);
-    const btn = $('darkModeBtn') || $('themeBtn');
-    if (animate && btn) {
-      btn.classList.remove('theme-anim');
-      void btn.offsetWidth;
-      btn.classList.add('theme-anim');
-      setTimeout(() => btn.classList.remove('theme-anim'), 500);
-    }
   }
-  applyTheme(localStorage.getItem(KEYS.DARK) === '1', false);
+  applyTheme(localStorage.getItem(KEYS.DARK) === '1');
   const themeToggleBtn = $('darkModeBtn') || $('themeBtn');
   if (themeToggleBtn) {
     themeToggleBtn.addEventListener('click', () => {
       const dark = !document.documentElement.classList.contains('dark');
       localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
-      applyTheme(dark, true);
+      applyTheme(dark);
     });
   }
 
@@ -244,7 +211,7 @@
 
   function getStatusMap(dateIso) {
     const map = {};
-    employees.forEach(emp => {
+    employees.filter(isEmployeeActive).forEach(emp => {
       map[emp.id] = { emp, status: 'absent', lastAction: 'Not Arrived', lastTime: '--', isLate: false };
     });
     logs.filter(log => log.date === dateIso).slice().reverse().forEach(log => {
@@ -282,24 +249,26 @@
     });
   }
 
-  function setActiveFilter(filterKey, scrollToReport = false) {
+  function setActiveFilter(filterKey) {
     activeFilter = filterKey || 'all';
+    lastRenderSig = '';
     syncFilterUI();
     renderAll();
-    if (scrollToReport) {
-      const reportSection = document.querySelector('.desktop-split .panel');
-      if (reportSection) reportSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
   }
 
-  function renderAll() {
+  function renderAll(force = false) {
     const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
+    const q = $('searchInput') ? $('searchInput').value.trim().toLowerCase() : '';
+    const sig = `${d}|${activeFilter}|${q}|${employees.length}|${logs.length}|${offlineQueue.length}|${totalStaffSelected}`;
+    if (!force && sig === lastRenderSig) return;
+    lastRenderSig = sig;
+
     const label = formatDisplayDate(d);
     if ($('mobileDatePill')) $('mobileDatePill').textContent = label;
     if ($('datePill')) $('datePill').textContent = label;
     if ($('desktopDatePill')) $('desktopDatePill').textContent = label;
 
-    const activeEmployees = employees.filter(e => String(e.status || 'Active').toLowerCase() === 'active');
+    const activeEmployees = employees.filter(isEmployeeActive);
     const list = Object.values(getStatusMap(d));
     const total = activeEmployees.length;
     const working = list.filter(x => x.status === 'working').length;
@@ -346,7 +315,7 @@
               if (!confirm(`${l.name} ki ${l.action} entry delete karein?`)) return;
               logs = logs.filter(x => x !== l);
               saveState();
-              renderAll();
+              renderAll(true);
             };
             const initials = (l.name || '?').split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
             item.append(makeEl('span', 'feed-avatar', initials), main, meta, del);
@@ -355,7 +324,7 @@
         }
       } else {
         feedEl.innerHTML = dayLogs.length === 0
-          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches today</div>'
+          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches for selected date</div>'
           : dayLogs.slice(0, 8).map(l => `
               <div class="feed-item">
                 <div>
@@ -372,7 +341,6 @@
     }
 
     if ($('reportTableBody')) {
-      const q = $('searchInput') ? $('searchInput').value.trim().toLowerCase() : '';
       if (activeFilter === 'absent') {
         const absentees = list.filter(x => x.status === 'absent' && (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)));
         $('reportTableBody').innerHTML = absentees.length === 0
@@ -397,13 +365,13 @@
 
   function normalizeSheetLogs(payload) {
     const rawRows = Array.isArray(payload) ? payload : (payload && (payload.records || payload.logs || payload.attendance || payload.rows)) || [];
-    if (!Array.isArray(rawRows) || rawRows.length === 0) return null;
+    if (!Array.isArray(rawRows)) return null;
     return rawRows.map((r, idx) => {
       const empId = normalizeId(r.empId || r['QR / EMP ID'] || r.id || '');
       const emp = employees.find(e => e.id === empId);
       const dateIso = parseDateToISO(r.date || r['Date'] || todayISO());
       const action = String(r.action || r['Action'] || 'Clock In').trim();
-      const timestamp = String(r.timestamp || r['Timestamp'] || '09:00 AM').trim();
+      const timestamp = String(r.timestamp || r.time || r['Timestamp'] || '09:00 AM').trim();
       const lateRaw = String(r.lateIn || r['Late In?'] || '').toUpperCase();
       return {
         uid: r.uid || `sheet-${dateIso}-${empId}-${idx}`,
@@ -411,12 +379,12 @@
         empId,
         date: dateIso,
         name: String(r.name || r['Employee Name'] || (emp && emp.name) || empId).trim(),
-        dept: String(r.dept || r['Department / Section'] || r.dept || (emp && emp.dept) || 'General').trim(),
+        dept: String(r.dept || r['Department / Section'] || (emp && emp.dept) || 'General').trim(),
         action,
         timestamp,
         time24: String(r.time24 || '').trim(),
-        exitReason: String(r.exitReason || r['Exit Reason'] || '-').trim() || '-',
-        note: String(r.note || '').trim(),
+        exitReason: String(r.exitReason || r.reason || r['Exit Reason'] || '-').trim() || '-',
+        note: String(r.note || r.notes || '').trim(),
         lateIn: lateRaw.includes('LATE') ? 'LATE' : 'On Time',
         lateMins: Number(r.lateMins || r['Late Minutes'] || 0) || 0
       };
@@ -425,18 +393,19 @@
 
   function normalizeSheetEmployees(payload) {
     const raw = (payload && (payload.employees || payload.staff)) || null;
-    if (!Array.isArray(raw) || raw.length === 0) return null;
+    if (!Array.isArray(raw)) return null;
     return raw.map(e => ({
       id: normalizeId(e.id || e.empId || e['QR / EMP ID'] || ''),
       name: String(e.name || e['Employee Name'] || '').trim(),
       dept: String(e.dept || e['Department / Section'] || 'General').trim(),
-      role: String(e.role || 'Operator').trim(),
+      role: String(e.designation || e.role || 'Operator').trim(),
       status: String(e.status || 'Active').trim()
     })).filter(e => e.id && e.name);
   }
 
   async function pullSheetAttendance(silent = true) {
-    if (!scriptUrl || !navigator.onLine) return;
+    if (!scriptUrl || !navigator.onLine || isPulling) return;
+    isPulling = true;
     try {
       const sep = scriptUrl.includes('?') ? '&' : '?';
       const res = await fetch(`${scriptUrl}${sep}action=attendance&t=${Date.now()}`, { cache: 'no-store' });
@@ -445,19 +414,21 @@
       try { data = JSON.parse(text); } catch (e) { return; }
 
       const sheetStaff = normalizeSheetEmployees(data);
-      if (sheetStaff && sheetStaff.length > 0) employees = sheetStaff;
+      if (sheetStaff) employees = sheetStaff;
 
       const parsed = normalizeSheetLogs(data);
-      if (parsed && parsed.length > 0) {
+      if (parsed) {
         const queuedIds = new Set(offlineQueue.map(q => q.uid));
         const localPending = logs.filter(l => queuedIds.has(l.uid));
-        logs = [...localPending, ...parsed.reverse()];
+        logs = [...localPending, ...parsed.slice().reverse()];
       }
       saveState();
-      renderAll();
+      renderAll(true);
       if (!silent) showToast('Live sheet synced');
     } catch (e) {
       if (!silent) showToast('Sheet read unavailable');
+    } finally {
+      isPulling = false;
     }
   }
 
@@ -468,6 +439,12 @@
     const emp = employees.find(e => e.id.toUpperCase() === cleanId);
     if (!emp) {
       setBanner(`Employee nahi mila: ${cleanId}`, false);
+      showToast(`Employee nahi mila: ${cleanId}`);
+      return false;
+    }
+    if (!isEmployeeActive(emp)) {
+      setBanner(`${emp.name} (${emp.id}) Inactive hai — scan allowed nahi`, false);
+      showToast(`${emp.name} Inactive hai`);
       return false;
     }
 
@@ -481,7 +458,7 @@
 
     const rec = {
       uid: 'p-' + Date.now(), empId: emp.id, date: todayISO(), name: emp.name, dept: emp.dept,
-      action: act, timestamp, time24, stamp: Date.now(),
+      action: act, timestamp, time24, stamp: Date.now(), mode: navigator.onLine ? 'Online' : 'Offline',
       exitReason, note: note || '', lateIn: isLate ? 'LATE' : 'On Time', lateMins: isLate ? minsNow - shiftStart : 0
     };
 
@@ -501,7 +478,7 @@
     if (scriptUrl) offlineQueue.push(rec);
     lastRecordedUid = rec.uid;
     saveState();
-    renderAll();
+    renderAll(true);
 
     setBanner(`${emp.name}: ${act}`, true, timestamp);
     if ($('adjustTimeInput')) $('adjustTimeInput').value = rec.time24;
@@ -535,7 +512,7 @@
       rec.lateIn = (rec.action === 'Clock In' && mins > shiftStart) ? 'LATE' : 'On Time';
       rec.lateMins = rec.lateIn === 'LATE' ? mins - shiftStart : 0;
       saveState();
-      renderAll();
+      renderAll(true);
       if ($('lastScanTime')) $('lastScanTime').textContent = rec.timestamp;
       showToast(`Time updated: ${rec.timestamp}`);
     });
@@ -591,13 +568,12 @@
     showCameraBox(false);
   }
 
-  async function syncOfflineQueue(forceAnimate = true) {
-    if (forceAnimate) triggerScreenButtonWave();
+  async function syncOfflineQueue(showFeedback = true) {
     const btn = $('syncPill');
     if (btn) btn.classList.add('spin');
     if (isSyncing || !scriptUrl || !navigator.onLine) {
-      setTimeout(() => { if (btn) btn.classList.remove('spin'); }, 650);
-      showToast(offlineQueue.length === 0 ? 'Cloud up to date' : 'Offline - queued');
+      setTimeout(() => { if (btn) btn.classList.remove('spin'); }, 500);
+      if (showFeedback) showToast(offlineQueue.length === 0 ? 'Cloud up to date' : 'Offline - queued');
       return;
     }
     isSyncing = true;
@@ -613,10 +589,9 @@
         offlineQueue = offlineQueue.filter(r => !ids.has(r.uid));
         saveState();
       }
-      await pullSheetAttendance(false);
-      renderAll();
+      await pullSheetAttendance(!showFeedback);
     } catch (e) {
-      showToast('Sync failed');
+      if (showFeedback) showToast('Sync failed');
     }
     isSyncing = false;
     if (btn) btn.classList.remove('spin');
@@ -734,19 +709,21 @@
     });
   }
 
-  if ($('searchInput')) $('searchInput').addEventListener('input', renderAll);
-  if (dateFilterEl) dateFilterEl.addEventListener('change', renderAll);
+  if ($('searchInput')) $('searchInput').addEventListener('input', () => renderAll(true));
+  if (dateFilterEl) dateFilterEl.addEventListener('change', () => renderAll(true));
 
   document.querySelectorAll('.filter-pill').forEach(pill => {
     pill.addEventListener('click', () => {
       totalStaffSelected = false;
-      setActiveFilter(pill.dataset.filter, false);
+      setActiveFilter(pill.dataset.filter);
     });
   });
 
   function openMobileModal(kind) {
     const statusMap = getStatusMap(todayISO());
     const filtered = employees.filter(e => {
+      if (kind === 'staff') return true;
+      if (!isEmployeeActive(e)) return false;
       const s = statusMap[e.id] ? statusMap[e.id].status : 'absent';
       if (kind === 'present') return s !== 'absent';
       if (kind === 'absent') return s === 'absent';
@@ -757,14 +734,14 @@
     if ($('modalList')) {
       $('modalList').replaceChildren(...filtered.map(s => {
         const row = makeEl('div', 'm-row');
-        row.append(makeEl('span', 'feed-name', s.name), makeEl('span', 'feed-sub', `${s.id} • ${s.dept}`));
+        row.append(makeEl('span', 'feed-name', s.name), makeEl('span', 'feed-sub', `${s.id} • ${s.dept} • ${s.status || 'Active'}`));
         if (kind === 'staff') {
           const del = makeEl('button', 'btn-danger', 'Remove');
           del.onclick = () => {
             if (!confirm(`${s.name} ko remove karein?`)) return;
             employees = employees.filter(x => x !== s);
             saveState();
-            renderAll();
+            renderAll(true);
             openMobileModal(kind);
           };
           row.append(del);
@@ -776,12 +753,13 @@
   }
 
   document.querySelectorAll('[data-kpi]').forEach(card => {
-    card.addEventListener('click', () => {
+    card.addEventListener('click', (e) => {
+      e.preventDefault();
       const kpi = card.dataset.kpi;
       if (isMobileUI) { openMobileModal(kpi); return; }
       if (kpi !== 'total') {
         totalStaffSelected = false;
-        setActiveFilter(kpi, true);
+        setActiveFilter(kpi);
         return;
       }
       totalStaffSelected = !totalStaffSelected;
@@ -790,7 +768,7 @@
       const d = dateFilterEl ? (dateFilterEl.value || todayISO()) : todayISO();
       const statusMap = getStatusMap(d);
       const activeItems = employees
-        .filter(e => String(e.status || 'Active').toLowerCase() === 'active')
+        .filter(isEmployeeActive)
         .map(e => statusMap[e.id] || { emp: e, status: 'absent', lastAction: 'Not Arrived' });
       if ($('kpiModalTitle')) $('kpiModalTitle').textContent = `Active Staff (${activeItems.length})`;
       if ($('kpiModalBody')) {
@@ -804,7 +782,12 @@
 
   function renderStaff() {
     if (!$('staffListContainer')) return;
-    $('staffListContainer').innerHTML = employees.map(e => `<div class="m-row"><div><strong>${e.name}</strong> (${e.id})<div style="font-size:11px;color:var(--muted);">${e.dept}</div></div><span class="badge working">${e.status}</span></div>`).join('');
+    $('staffListContainer').innerHTML = employees.length === 0
+      ? '<div style="text-align:center;color:var(--muted);padding:12px;font-size:12px;">EMPLOYEE sheet se staff load hoga</div>'
+      : employees.map(e => {
+          const active = isEmployeeActive(e);
+          return `<div class="m-row"><div><strong>${e.name}</strong> (${e.id})<div style="font-size:11px;color:var(--muted);">${e.dept}</div></div><span class="badge ${active ? 'working' : 'inactive'}">${e.status || 'Active'}</span></div>`;
+        }).join('');
   }
   if ($('openStaffBtn')) $('openStaffBtn').addEventListener('click', () => { renderStaff(); $('staffModal').classList.add('open'); });
   if ($('staffBtn')) $('staffBtn').addEventListener('click', () => openMobileModal('staff'));
@@ -823,7 +806,7 @@
       saveState();
       e.target.reset();
       renderStaff();
-      renderAll();
+      renderAll(true);
     });
   }
   if ($('staffForm')) {
@@ -833,7 +816,7 @@
       if (employees.some(s => s.id === id)) return alert('Yeh Employee Code pehle se hai');
       employees.push({ id, name: $('sName').value.trim(), dept: $('sDept').value.trim(), role: 'Operator', status: 'Active' });
       saveState();
-      renderAll();
+      renderAll(true);
       e.target.reset();
       openMobileModal('staff');
     });
@@ -852,7 +835,7 @@
       scriptUrl = $('scriptUrlInput').value.trim() || DEFAULT_SCRIPT_URL;
       saveState();
       updateTimingUI();
-      renderAll();
+      renderAll(true);
       $('settingsModal').classList.remove('open');
       showToast('Settings saved');
     });
@@ -861,12 +844,13 @@
   if ($('syncPill')) $('syncPill').addEventListener('click', () => syncOfflineQueue(true));
   if ($('resetDemoBtn')) {
     $('resetDemoBtn').addEventListener('click', () => {
-      employees = DEFAULT_EMPLOYEES.slice();
-      logs = seedLogs();
+      employees = [];
+      logs = [];
       offlineQueue = [];
       saveState();
-      renderAll();
-      showToast('Demo data reset');
+      renderAll(true);
+      pullSheetAttendance(false);
+      showToast('Cache cleared, syncing sheet');
     });
   }
   document.querySelectorAll('[data-close]').forEach(closeEl => {
@@ -910,9 +894,9 @@
     });
   }
   if ($('printBtn')) $('printBtn').addEventListener('click', () => window.print());
-  if (isMobileUI) document.addEventListener('visibilitychange', () => document.hidden ? stopCamera() : renderAll());
+  if (isMobileUI) document.addEventListener('visibilitychange', () => document.hidden ? stopCamera() : renderAll(true));
 
-  renderAll();
+  renderAll(true);
   pullSheetAttendance(true);
-  setInterval(() => pullSheetAttendance(true), 15000);
+  setInterval(() => pullSheetAttendance(true), 30000);
 })();
