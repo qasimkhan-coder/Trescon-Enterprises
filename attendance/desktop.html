@@ -69,9 +69,31 @@ body {
 }
 .logo svg { width: 42px; height: 42px; display: block; }
 .brand h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px; font-weight: 800; }
-.brand p { font-size: 11.5px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
-.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #16a34a; display: inline-block; }
-.live-dot.offline { background: #dc2626; }
+.brand p { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-top: 2px; }
+.net-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 34px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card);
+  font-size: 11.5px; font-weight: 700; color: var(--ink);
+  white-space: nowrap;
+}
+.live-dot {
+  position: relative;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #16a34a; display: inline-block;
+  box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65);
+  animation: livePulse 1.8s ease-out infinite;
+}
+.live-dot.offline {
+  background: #dc2626;
+  animation: none;
+  box-shadow: none;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65); }
+  70% { box-shadow: 0 0 0 7px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
 .header-actions { display: flex; align-items: center; gap: 8px; }
 .zoom-control {
   display: inline-flex; align-items: center; border: 1px solid var(--line);
@@ -107,6 +129,7 @@ body {
   font-size: 11.5px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
   background: var(--pill); border: 1px solid var(--line); color: var(--ink);
   letter-spacing: 0.2px;
+  font-variant-numeric: tabular-nums;
 }
 .kpi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-bottom: 12px; }
 .kpi-card {
@@ -224,10 +247,14 @@ tbody tr:hover { background: var(--soft); }
       </div>
       <div>
         <h1>Trescon Enterprises</h1>
-        <p><span class="live-dot" id="netDot"></span><span id="netText">Online</span><span id="headerTiming">&bull; 09:00 AM - 06:00 PM</span></p>
+        <p>QR Attendance System</p>
       </div>
     </div>
     <div class="header-actions">
+      <div class="net-pill" title="Connection Status">
+        <span class="live-dot" id="netDot"></span>
+        <span id="netText">Online</span>
+      </div>
       <div class="zoom-control" title="Adjust View Size">
         <button type="button" class="zoom-btn" id="zoomOutBtn">-</button>
         <span class="zoom-val" id="zoomValBtn">100%</span>
@@ -260,7 +287,7 @@ tbody tr:hover { background: var(--soft); }
       <strong style="font-size:12px;">FACTORY TIMING:</strong>
       <span id="desktopTimingText" style="font-size:12px;font-weight:700;">09:00 AM to 06:00 PM</span>
     </div>
-    <span class="date-pill" id="desktopDatePill">29-Dec-2026</span>
+    <span class="date-pill" id="desktopDatePill">29-Dec-2026 3:46:20 PM</span>
   </div>
 
   <div class="kpi-grid">
