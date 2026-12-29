@@ -350,13 +350,6 @@
     });
   }
 
-  function setActiveFilter(filterKey) {
-    activeFilter = filterKey || 'all';
-    lastRenderSig = '';
-    syncFilterUI();
-    renderAll(true);
-  }
-
   async function sendDeleteToSheet(rec) {
     const key = makeEntryKey(rec.empId, rec.date, rec.action, rec.timestamp);
     deletedKeys.add(key);
@@ -454,30 +447,6 @@
             return item;
           }));
         }
-      } else {
-        feedEl.innerHTML = dayLogs.length === 0
-          ? '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px;">No punches for selected date</div>'
-          : dayLogs.slice(0, 8).map(l => `<div class="feed-item"><div><div class="feed-name">${l.name}</div><div class="feed-sub">${l.empId} &bull; ${l.dept}</div></div><div class="feed-right"><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span><div class="feed-time">${l.timestamp}</div></div></div>`).join('');
-      }
-    }
-
-    if ($('reportTableBody')) {
-      if (activeFilter === 'absent') {
-        const absentees = list.filter(x => x.status === 'absent' && (!q || x.emp.name.toLowerCase().includes(q) || x.emp.id.toLowerCase().includes(q) || x.emp.dept.toLowerCase().includes(q)));
-        $('reportTableBody').innerHTML = absentees.length === 0
-          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No absent employees found</td></tr>'
-          : absentees.map(x => `<tr><td>${x.emp.id}</td><td>${formatDisplayDate(d)}</td><td>${x.emp.name}</td><td>${x.emp.dept}</td><td><span class="badge absent">Absent</span></td><td>--</td><td>-</td></tr>`).join('');
-      } else {
-        let rows = dayLogs;
-        if (activeFilter === 'working') rows = rows.filter(l => ['Clock In', 'Break Out', 'Gate In'].includes(l.action));
-        else if (activeFilter === 'break') rows = rows.filter(l => l.action === 'Break');
-        else if (activeFilter === 'out') rows = rows.filter(l => l.action === 'Clock Out');
-        else if (activeFilter === 'late') rows = rows.filter(l => l.lateIn === 'LATE');
-        else if (activeFilter === 'gateout') rows = rows.filter(l => l.action === 'Gate Out');
-        if (q) rows = rows.filter(l => l.name.toLowerCase().includes(q) || l.empId.toLowerCase().includes(q) || l.dept.toLowerCase().includes(q) || l.action.toLowerCase().includes(q));
-        $('reportTableBody').innerHTML = rows.length === 0
-          ? '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">No records found</td></tr>'
-          : rows.map(l => `<tr><td>${l.empId}</td><td>${formatDisplayDate(l.date)}</td><td>${l.name}</td><td>${l.dept}</td><td><span class="badge ${badgeClass(l.action, l.exitReason)}">${l.action}</span></td><td>${l.timestamp}</td><td>${l.exitReason}</td></tr>`).join('');
       }
     }
     syncFilterUI();
@@ -641,19 +610,31 @@
   async function startCamera() {
     showCameraBox(true);
     if ($('camText')) $('camText').textContent = `Scan: ${selectedAction || 'QR'}`;
-    if (typeof Html5Qrcode === 'undefined') { setBanner('Scanner load nahi hua', false, '', false); showCameraBox(false); return; }
+    if (typeof Html5Qrcode === 'undefined') {
+      setBanner('Scanner load nahi hua', false, '', false);
+      return;
+    }
     try {
       if (!html5QrScanner) html5QrScanner = new Html5Qrcode('qr-reader');
-      if (isScanning) return;
+      if (isScanning) {
+        try { await html5QrScanner.stop(); } catch (e) {}
+        isScanning = false;
+      }
       await html5QrScanner.start(
         { facingMode: 'environment' }, { fps: 10, qrbox: 145 },
         (txt) => { stopCamera(); recordPunch(normalizeId(txt)); }, () => {}
       );
       isScanning = true;
-    } catch (e) { showCameraBox(false); isScanning = false; setBanner('Camera permission check karein', false, '', false); }
+    } catch (e) {
+      isScanning = false;
+      setBanner(`Camera error: ${selectedAction} ready`, false, '', false);
+    }
   }
   async function stopCamera() {
-    if (html5QrScanner && isScanning) { try { await html5QrScanner.stop(); } catch (e) {} isScanning = false; }
+    if (html5QrScanner && isScanning) {
+      try { await html5QrScanner.stop(); } catch (e) {}
+      isScanning = false;
+    }
     showCameraBox(false);
   }
 
@@ -689,18 +670,25 @@
     document.querySelectorAll('.act-card').forEach(b => b.classList.toggle('active', b.dataset.action === name));
     if ($('reasonBox')) $('reasonBox').classList.toggle('open', name === 'Gate Out');
     if ($('camText')) $('camText').textContent = 'Scan: ' + name;
+    setBanner(`Selected: ${name} — scanning...`, true, '', false);
   }
 
   if (isMobileUI) {
     document.querySelectorAll('.act-card[data-action]').forEach((b) => {
       const name = b.dataset.action;
-      b.onclick = () => {
+      b.addEventListener('click', () => {
         const same = isScanning && selectedAction === name;
         selectMobileAction(name);
-        same ? stopCamera() : startCamera();
-      };
+        if (same) {
+          stopCamera();
+          setBanner('Tap any button above to scan', true, '', false);
+        } else {
+          startCamera();
+        }
+      });
     });
-    selectMobileAction(selectedAction);
+    document.querySelectorAll('.act-card').forEach(b => b.classList.toggle('active', b.dataset.action === selectedAction));
+    if ($('reasonBox')) $('reasonBox').classList.toggle('open', selectedAction === 'Gate Out');
   }
 
   if ($('noQrToggle')) {
@@ -720,7 +708,7 @@
     });
   }
 
-  if ($('stopBtn')) $('stopBtn').addEventListener('click', stopCamera);
+  if ($('stopBtn')) $('stopBtn').addEventListener('click', () => { stopCamera(); setBanner('Tap any button above to scan', true, '', false); });
   document.querySelectorAll('.reason-btn[data-reason]').forEach(btn => {
     btn.addEventListener('click', () => {
       selectedExitReason = btn.dataset.reason;
