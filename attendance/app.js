@@ -52,6 +52,23 @@
     const parts = (iso || todayISO()).split('-');
     return parts.length === 3 ? `${parts[2]}-${months[parseInt(parts[1], 10) - 1]}-${parts[0]}` : iso;
   }
+  function formatLiveDateTime() {
+    const now = new Date();
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const day = String(now.getDate()).padStart(2, '0');
+    const mon = months[now.getMonth()];
+    const yr = now.getFullYear();
+    let h = now.getHours();
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    const min = String(now.getMinutes()).padStart(2, '0');
+    const sec = String(now.getSeconds()).padStart(2, '0');
+    return `${day}-${mon}-${yr} ${h}:${min}:${sec} ${ap}`;
+  }
+  function updateLiveClock() {
+    const el = $('desktopDatePill');
+    if (el) el.textContent = formatLiveDateTime();
+  }
   function formatTime12(dateObj) {
     let h = dateObj.getHours();
     const m = String(dateObj.getMinutes()).padStart(2, '0');
@@ -193,7 +210,6 @@
   function updateTimingUI() {
     const start12 = hhmmTo12(shiftTiming.start);
     const end12 = hhmmTo12(shiftTiming.end);
-    if ($('headerTiming')) $('headerTiming').textContent = `\u2022 ${start12} - ${end12}`;
     if ($('desktopTimingText')) $('desktopTimingText').textContent = `${start12} to ${end12}`;
     if ($('shiftStartInput')) $('shiftStartInput').value = shiftTiming.start;
     if ($('shiftEndInput')) $('shiftEndInput').value = shiftTiming.end;
@@ -305,7 +321,7 @@
     const label = formatDisplayDate(d);
     if ($('mobileDatePill')) $('mobileDatePill').textContent = label;
     if ($('datePill')) $('datePill').textContent = label;
-    if ($('desktopDatePill')) $('desktopDatePill').textContent = label;
+    updateLiveClock();
 
     const activeIdSet = new Set(activeEmployees.map(e => e.id));
     const list = Object.values(getStatusMap(d));
@@ -962,6 +978,8 @@
 
   populateDeptDropdown();
   renderAll(true);
+  updateLiveClock();
+  setInterval(updateLiveClock, 1000);
   pullSheetAttendance(true);
   setInterval(() => pullSheetAttendance(true), 30000);
 })();
