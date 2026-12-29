@@ -48,11 +48,17 @@ body {
   border: 1px solid var(--line);
 }
 .top-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-.brand { display: flex; align-items: center; gap: 11px; }
+.brand { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .logo { width: 46px; height: 46px; flex-shrink: 0; border-radius: 12px; overflow: hidden; }
 .logo svg { width: 100%; height: 100%; display: block; }
-.brand h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; }
-.brand p { font-size: 12px; color: var(--muted); font-weight: 600; display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.brand h1 { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; line-height: 1.15; }
+.brand-sub { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-top: 4px; }
+.brand-tag { font-size: 12px; color: var(--muted); font-weight: 600; }
+.net-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  background: var(--pill); border: 1px solid var(--line); color: var(--ink);
+}
 .live-dot {
   width: 7px; height: 7px; border-radius: 50%; background: #16a34a; display: inline-block;
   box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.65); animation: livePulse 1.8s ease-out infinite;
@@ -63,7 +69,7 @@ body {
   70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
   100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
 }
-.header-actions { display: flex; align-items: center; gap: 8px; }
+.header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 .icon-btn {
   position: relative; width: 38px; height: 38px; border-radius: 11px;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
@@ -115,6 +121,14 @@ body {
 .act-card.brko.active { background: #f3e8ff; border-color: #7c3aed; color: #6d28d9; }
 .act-card.gout.active { background: #ffe4e6; border-color: #e11d48; color: #be123c; }
 .act-card.gin.active { background: #ccfbf1; border-color: #0d9488; color: #0f766e; }
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.mode-btn {
+  padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink); font-size: 13px; font-weight: 800; cursor: pointer;
+}
+.mode-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.mode-panel { display: none; }
+.mode-panel.open { display: block; }
 .reason-box { display: none; margin-bottom: 12px; padding: 9px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
 .reason-box.open { display: block; }
 .reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
@@ -143,10 +157,22 @@ body {
   font-size: 13.5px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .scan-banner.error { background: #fee2e2; color: #b91c1c; }
-.head-btn { width: 100%; display: flex; justify-content: space-between; background: none; border: none; color: var(--ink); font-size: 16.5px; font-weight: 800; cursor: pointer; }
-#manualForm { display: none; flex-direction: column; gap: 9px; margin-top: 12px; }
-#manualForm.open { display: flex; }
-.feed-list { display: flex; flex-direction: column; gap: 8px; }
+.bulk-stack { display: flex; flex-direction: column; gap: 9px; }
+.bulk-search-wrap { display: flex; gap: 8px; align-items: center; }
+.bulk-list {
+  max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; border-radius: 13px; border: 1px solid var(--line); background: var(--soft);
+}
+.bulk-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); cursor: pointer;
+}
+.bulk-item input { width: 17px; height: 17px; accent-color: var(--primary); cursor: pointer; flex-shrink: 0; }
+.bulk-meta-grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+.bulk-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bulk-count { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.btn-mini { padding: 7px 11px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; }
+.feed-list { max-height: 460px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 2px; }
 #feedList .feed-item { --tone: #64748b; display: flex; align-items: center; justify-content: flex-start; gap: 10px; padding: 11px 13px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--tone); }
 .feed-avatar { width: 42px; height: 42px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; color: var(--tone); border: 2px solid var(--tone); }
 .feed-main { flex: 1; min-width: 0; }
@@ -211,7 +237,10 @@ body {
       </div>
       <div>
         <h1>Trescon Enterprises</h1>
-        <p><span class="live-dot" id="netDot"></span><span id="netText">Online</span> &bull; QR Attendance System</p>
+        <div class="brand-sub">
+          <span class="net-chip"><span class="live-dot" id="netDot"></span><span id="netText">Online</span></span>
+          <span class="brand-tag">QR Attendance System</span>
+        </div>
       </div>
     </div>
     <div class="header-actions">
@@ -249,45 +278,60 @@ body {
         <button type="button" class="reason-btn" data-reason="Factory Work">Factory Work</button>
       </div>
     </div>
-    <div class="camera-active" id="cameraBox">
-      <div class="scanner-box">
-        <div class="cam-top-row"><span class="cam-live-badge" id="camText"></span><button type="button" class="btn-stop-cam" id="stopBtn">Close</button></div>
-        <div id="qr-reader"></div>
+
+    <div class="mode-switch">
+      <button type="button" class="mode-btn active" data-mode="qr">QR Scan</button>
+      <button type="button" class="mode-btn" data-mode="noqr">No QR (Multi-Select)</button>
+    </div>
+
+    <div class="mode-panel open" id="qrModePanel">
+      <div class="camera-active" id="cameraBox">
+        <div class="scanner-box">
+          <div class="cam-top-row"><span class="cam-live-badge" id="camText"></span><button type="button" class="btn-stop-cam" id="stopBtn">Close</button></div>
+          <div id="qr-reader"></div>
+        </div>
+      </div>
+      <div class="entry-row">
+        <input class="field" id="codeInput" placeholder="Enter Employee Code" autocomplete="off" />
+        <button type="button" class="btn-primary" id="submitBtn">Submit</button>
+        <button type="button" class="cam-toggle-btn" id="camBtn" title="QR Scanner">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+            <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+            <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+            <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+            <rect x="7" y="7" width="4" height="4"/>
+            <rect x="13" y="7" width="4" height="4"/>
+            <rect x="7" y="13" width="4" height="4"/>
+            <line x1="13" y1="15" x2="17" y2="15"/>
+          </svg>
+        </button>
       </div>
     </div>
-    <div class="entry-row">
-      <button type="button" class="cam-toggle-btn" id="camBtn" title="QR Scanner">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
-          <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-          <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
-          <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-          <rect x="7" y="7" width="4" height="4"/>
-          <rect x="13" y="7" width="4" height="4"/>
-          <rect x="7" y="13" width="4" height="4"/>
-          <line x1="13" y1="15" x2="17" y2="15"/>
-        </svg>
-      </button>
-      <input class="field" id="codeInput" placeholder="Enter Employee Code" autocomplete="off" />
-      <button type="button" class="btn-primary" id="submitBtn">Submit</button>
+
+    <div class="mode-panel" id="noQrModePanel">
+      <div class="bulk-stack">
+        <div class="bulk-search-wrap">
+          <input class="field" id="bulkSearch" placeholder="Search Employee Name or ID..." />
+          <button type="button" class="btn-mini" id="bulkClearBtn">Clear</button>
+        </div>
+        <div class="bulk-list" id="bulkList"></div>
+        <div class="bulk-meta-grid">
+          <input class="field" type="time" id="bulkTime" />
+          <input class="field" id="bulkNote" placeholder="Optional note (e.g. No QR)" />
+        </div>
+        <div class="bulk-footer">
+          <span class="bulk-count" id="bulkCount">0 selected</span>
+          <button type="button" class="btn-primary" id="bulkSubmitBtn">Mark Selected</button>
+        </div>
+      </div>
     </div>
+
     <div class="scan-banner" id="banner"><span id="bannerText">Ready to scan</span><span id="bannerTime"></span></div>
   </section>
 
   <section class="panel">
-    <button type="button" class="head-btn" id="manualBtn"><span>Manual Entry</span><span id="manualSign">+</span></button>
-    <form id="manualForm">
-      <input class="field" id="mCode" placeholder="Enter Employee Code" required />
-      <select class="field" id="mAction" required></select>
-      <select class="field" id="mGate" hidden><option>Personal</option><option>Factory Work</option></select>
-      <input class="field" type="time" id="mTime" required />
-      <input class="field" id="mNote" placeholder="Wajah likhein (zaroori)" required />
-      <button type="submit" class="btn-primary">Save Entry</button>
-    </form>
-  </section>
-
-  <section class="panel">
-    <div class="panel-head"><h2>Last 6 Punches</h2><span class="date-pill" id="countPill">Today: 0</span></div>
+    <div class="panel-head"><h2>Daily Punches</h2><span class="date-pill" id="countPill">Today: 0</span></div>
     <div class="feed-list" id="feedList"></div>
   </section>
 
