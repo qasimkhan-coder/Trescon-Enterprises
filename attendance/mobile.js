@@ -14,8 +14,6 @@
     SHIFT: 'trescon_qr_shift_v1'
   };
 
-  const ACTIONS = ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'];
-
   const $ = (id) => document.getElementById(id);
 
   function todayISO() {
@@ -61,6 +59,13 @@
     return `${String(h).padStart(2, '0')}:${m[2]}`;
   }
 
+  function hhmmTo12(hhmm) {
+    const [h, m] = (hhmm || '09:00').split(':').map(Number);
+    const d = new Date();
+    d.setHours(h || 0, m || 0, 0, 0);
+    return formatTime12(d);
+  }
+
   function normTime(ts) {
     return String(ts || '').trim().replace(/\s+/g, ' ').toLowerCase();
   }
@@ -86,6 +91,11 @@
       .replace(/"/g, '&quot;');
   }
 
+  function initials(name) {
+    const parts = String(name || '').trim().split(/\s+/);
+    return ((parts[0] && parts[0][0]) || '') + ((parts[1] && parts[1][0]) || '');
+  }
+
   let employees = JSON.parse(localStorage.getItem(KEYS.EMPLOYEES) || '[]').filter(isEmployeeActive);
   let departments = JSON.parse(localStorage.getItem(KEYS.DEPARTMENTS) || '[]');
   let logs = JSON.parse(localStorage.getItem(KEYS.LOGS) || '[]');
@@ -95,12 +105,10 @@
   let shiftTiming = JSON.parse(localStorage.getItem(KEYS.SHIFT) || 'null') || { start: '09:00', end: '18:00' };
 
   let selectedAction = 'Clock In';
-  let currentEmp = null;
-  let pendingExitReason = '-';
+  let exitReason = 'Personal';
+  let selectedBulkIds = new Set();
+  let html5Qr = null;
   let isScanning = false;
-  let scanStream = null;
-  let scanRaf = null;
-  let barcodeDetector = null;
   let isPulling = false;
   let isSyncing = false;
   let lastScan = { id: '', action: '', at: 0 };
@@ -116,7 +124,7 @@
   }
 
   function showToast(msg) {
-    const t = $('toastMsg') || $('toast');
+    const t = $('toast');
     if (!t) return;
     t.textContent = msg;
     t.classList.add('show');
@@ -135,6 +143,12 @@
     const pending = offlineQueue.length;
     if ($('syncCount')) $('syncCount').textContent = pending > 0 ? pending : '';
     if ($('syncPill')) $('syncPill').classList.toggle('pending', pending > 0);
+  }
+
+  function setBanner(msg, isError = false, timeText = '') {
+    if ($('banner')) $('banner').classList.toggle('error', isError);
+    if ($('bannerText')) $('bannerText').textContent = msg;
+    if ($('bannerTime')) $('bannerTime').textContent = timeText;
   }
 
   function computeLate(action, time24) {
@@ -170,22 +184,21 @@
     return 'absent';
   }
 
-  function setScanBanner(msg, type = 'info') {
-    const el = $('scanStatusText') || $('scanBanner') || $('scanHint');
-    if (!el) return;
-    el.textContent = msg;
-    el.dataset.state = type;
+  function toneColor(action, reason) {
+    if (['Clock In', 'Gate In', 'Break Out'].includes(action)) return '#16a34a';
+    if (action === 'Break') return '#f59e0b';
+    if (action === 'Clock Out') return '#2563eb';
+    if (action === 'Gate Out') return reason === 'Factory Work' ? '#0d9488' : '#e11d48';
+    return '#64748b';
   }
 
-  function syncActionButtons() {
-    document.querySelectorAll('[data-action]').forEach(btn => {
-      const act = btn.dataset.action;
-      const isSelected = act === selectedAction;
-      btn.classList.toggle('active', isSelected);
-      btn.classList.toggle('selected', isSelected);
-      btn.setAttribute('aria-pressed', String(isSelected));
+  function syncActionUI() {
+    document.querySelectorAll('#actions .act-card').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.action === selectedAction);
     });
-    setScanBanner(`Tap any button above to scan (${selectedAction})`, 'info');
+    if ($('reasonBox')) {
+      $('reasonBox').classList.toggle('open', selectedAction === 'Gate Out');
+    }
   }
 
   function getNextEmpId() {
@@ -219,26 +232,50 @@
     if (prev && list.includes(prev)) sel.value = prev;
   }
 
-  function renderStaffModal() {
-    populateDeptDropdown();
-    const box = $('staffListContainer');
-    if (!box) return;
-    const active = employees.filter(isEmployeeActive);
-    box.innerHTML = active.length === 0
-      ? '<div class="empty-msg">No active employees</div>'
-      : active.map(e => `
-          <div class="m-row">
-            <div>
-              <div class="punch-name">${escapeHtml(e.id)} &bull; ${escapeHtml(e.name)}</div>
-              <div class="punch-sub">${escapeHtml(e.dept)} &bull; ${escapeHtml(e.role || 'Operator')}</div>
-            </div>
-            <span class="badge working">Active</span>
+  function updateBulkCount() {
+    if ($('bulkCount')) $('bulkCount').textContent = `${selectedBulkIds.size} selected`;
+  }
+
+  function renderBulkList() {
+    const listEl = $('bulkList');
+    if (!listEl) return;
+    const q = (($('bulkSearch') && $('bulkSearch').value) || '').trim().toLowerCase();
+    const active = employees.filter(isEmployeeActive).filter(e =>
+      !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q) || e.dept.toLowerCase().includes(q)
+    );
+    if (active.length === 0) {
+      listEl.innerHTML = '<div class="feed-sub" style="text-align:center;padding:10px;">No active staff found</div>';
+      updateBulkCount();
+      return;
+    }
+    listEl.innerHTML = active.map(e => {
+      const checked = selectedBulkIds.has(e.id) ? 'checked' : '';
+      return `
+        <label class="bulk-item">
+          <div class="staff-meta">
+            <span class="staff-id">${escapeHtml(e.id)}</span>
+            <span class="staff-name">${escapeHtml(e.name)}</span>
+            <span class="staff-role">${escapeHtml(e.dept)}</span>
           </div>
-        `).join('');
+          <input type="checkbox" data-emp-id="${escapeHtml(e.id)}" ${checked} />
+        </label>
+      `;
+    }).join('');
+    listEl.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = cb.dataset.empId;
+        if (cb.checked) selectedBulkIds.add(id);
+        else selectedBulkIds.delete(id);
+        updateBulkCount();
+      });
+    });
+    updateBulkCount();
   }
 
   function renderMobile() {
     const today = todayISO();
+    if ($('mobileDatePill')) $('mobileDatePill').textContent = formatDisplayDate(today);
+
     const activeEmps = employees.filter(isEmployeeActive);
     const activeIdSet = new Set(activeEmps.map(e => e.id));
     const statusMap = getStatusMap(today);
@@ -253,65 +290,63 @@
     if ($('mAbsent')) $('mAbsent').textContent = absent;
 
     const todayLogs = logs.filter(l => l.date === today && activeIdSet.has(l.empId));
-    if ($('todayCountPill')) $('todayCountPill').textContent = `Today: ${todayLogs.length}`;
+    if ($('countPill')) $('countPill').textContent = `Today: ${todayLogs.length}`;
 
-    const listEl = $('dailyPunchesList') || $('feedList');
-    if (listEl) {
-      listEl.innerHTML = todayLogs.length === 0
-        ? '<div class="empty-msg">No punches recorded today</div>'
-        : todayLogs.map(l => `
-            <div class="punch-row">
-              <div>
-                <div class="punch-name">${escapeHtml(l.name)}</div>
-                <div class="punch-sub">${escapeHtml(l.empId)} &bull; ${escapeHtml(l.dept)}</div>
+    const feedEl = $('feedList');
+    if (feedEl) {
+      feedEl.innerHTML = todayLogs.length === 0
+        ? '<div class="feed-sub" style="text-align:center;padding:16px;">No punches recorded today</div>'
+        : todayLogs.map(l => {
+            const tone = toneColor(l.action, l.exitReason);
+            return `
+              <div class="feed-item" style="--tone:${tone};">
+                <div class="feed-avatar">${escapeHtml(initials(l.name).toUpperCase() || 'QR')}</div>
+                <div class="feed-main">
+                  <div class="feed-name">${escapeHtml(l.name)}</div>
+                  <div class="feed-sub">${escapeHtml(l.empId)} &bull; ${escapeHtml(l.dept)}${l.note ? ' &bull; ' + escapeHtml(l.note) : ''}</div>
+                </div>
+                <div class="feed-meta">
+                  <span class="badge ${badgeClass(l.action, l.exitReason)}">${escapeHtml(l.action)}</span>
+                  <span class="feed-time">${escapeHtml(l.timestamp)}</span>
+                </div>
+                <button type="button" class="del-btn" data-uid="${escapeHtml(l.uid)}" title="Delete">&times;</button>
               </div>
-              <div class="punch-right">
-                <span class="badge ${badgeClass(l.action, l.exitReason)}">${escapeHtml(l.action)}</span>
-                <div class="punch-time">${escapeHtml(l.timestamp)}</div>
-              </div>
-            </div>
-          `).join('');
-    }
+            `;
+          }).join('');
 
-    const qSelect = $('qrAttendanceSelect');
-    if (qSelect) {
-      const prev = qSelect.value;
-      qSelect.innerHTML = '<option value="">No QR Attendance</option>';
-      activeEmps.forEach(e => {
-        const opt = document.createElement('option');
-        opt.value = e.id;
-        opt.textContent = `${e.id} — ${e.name} (${e.dept})`;
-        qSelect.appendChild(opt);
+      feedEl.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', () => deletePunch(btn.dataset.uid));
       });
-      if (prev && activeIdSet.has(prev)) qSelect.value = prev;
     }
 
-    syncActionButtons();
+    renderBulkList();
+    syncActionUI();
     updateNetUI();
   }
 
-  function recordAttendance(empId, action, exitReason = '-') {
+  function recordAttendance(empId, action, opts = {}) {
     const cleanId = normalizeId(empId);
     const emp = employees.find(e => e.id === cleanId && isEmployeeActive(e));
     if (!emp) {
       showToast(`Employee not found: ${cleanId}`);
-      setScanBanner(`Unknown QR / ID: ${cleanId}`, 'error');
+      setBanner(`Unknown QR / ID: ${cleanId}`, true);
       return;
     }
 
     const now = new Date();
     const dateIso = todayISO();
-    const timestamp = formatTime12(now);
-    const time24 = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const time24 = opts.time24 || `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const timestamp = opts.time24 ? hhmmTo12(opts.time24) : formatTime12(now);
 
     const nowMs = Date.now();
-    if (lastScan.id === emp.id && lastScan.action === action && nowMs - lastScan.at < 8000) {
+    if (!opts.skipDupCheck && lastScan.id === emp.id && lastScan.action === action && nowMs - lastScan.at < 7000) {
       showToast(`Duplicate scan ignored: ${emp.name}`);
       return;
     }
     lastScan = { id: emp.id, action, at: nowMs };
 
     const lateInfo = computeLate(action, time24);
+    const reason = action === 'Gate Out' ? (opts.exitReason || exitReason || 'Personal') : '-';
     const record = {
       uid: `m-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
       stamp: nowMs,
@@ -322,8 +357,8 @@
       action,
       timestamp,
       time24,
-      exitReason: action === 'Gate Out' ? (exitReason || 'Personal') : '-',
-      note: '',
+      exitReason: reason,
+      note: opts.note || '',
       lateIn: lateInfo.status,
       lateMins: lateInfo.mins
     };
@@ -333,97 +368,85 @@
     saveCache();
     renderMobile();
 
-    const msg = `${emp.name} — ${action} (${timestamp})`;
-    showToast(msg);
-    setScanBanner(msg, 'success');
+    setBanner(`${emp.name} — ${action}`, false, timestamp);
+    showToast(`${emp.name}: ${action}`);
 
     if (navigator.onLine && scriptUrl) {
       syncQueueNow(false);
     }
   }
 
-  function stopScanner() {
+  async function deletePunch(uid) {
+    const idx = logs.findIndex(l => l.uid === uid);
+    if (idx === -1) return;
+    const target = logs[idx];
+    logs.splice(idx, 1);
+    offlineQueue = offlineQueue.filter(q => q.uid !== uid);
+    deletedKeys.add(makeEntryKey(target.empId, target.date, target.action, target.timestamp));
+    offlineQueue.push({
+      type: 'deleteAttendance',
+      uid: `del-${Date.now()}`,
+      record: {
+        empId: target.empId,
+        date: target.date,
+        action: target.action,
+        timestamp: target.timestamp
+      }
+    });
+    saveCache();
+    renderMobile();
+    showToast('Punch removed');
+    if (navigator.onLine && scriptUrl) {
+      syncQueueNow(false);
+    }
+  }
+
+  async function stopScanner() {
     isScanning = false;
-    if (scanRaf) {
-      cancelAnimationFrame(scanRaf);
-      scanRaf = null;
-    }
-    if (scanStream) {
-      scanStream.getTracks().forEach(t => t.stop());
-      scanStream = null;
-    }
-    const modal = $('scannerModal');
-    if (modal) modal.classList.remove('open');
-  }
-
-  async function scanFrame(video) {
-    if (!isScanning || !video) return;
-    try {
-      if (barcodeDetector && video.readyState >= 2) {
-        const codes = await barcodeDetector.detect(video);
-        if (codes && codes.length > 0) {
-          const raw = String(codes[0].rawValue || '').trim();
-          if (raw) {
-            stopScanner();
-            handleScannedValue(raw);
-            return;
-          }
-        }
+    if (html5Qr) {
+      try {
+        if (html5Qr.isScanning) await html5Qr.stop();
+        html5Qr.clear();
+      } catch (e) {
+        // ignore cleanup error
       }
-    } catch (e) {
-      // ignore transient frame errors
+      html5Qr = null;
     }
-    scanRaf = requestAnimationFrame(() => scanFrame(video));
+    if ($('cameraBox')) $('cameraBox').classList.remove('open');
   }
 
-  function handleScannedValue(raw) {
-    const id = normalizeId(raw);
-    if (selectedAction === 'Gate Out') {
-      currentEmp = employees.find(e => e.id === id) || { id, name: id, dept: 'General' };
-      const reasonModal = $('gateReasonModal');
-      if (reasonModal) {
-        reasonModal.classList.add('open');
-        return;
-      }
-    }
-    recordAttendance(id, selectedAction, pendingExitReason);
-  }
+  async function startScanner(action) {
+    selectedAction = action || selectedAction;
+    syncActionUI();
 
-  async function openScannerForAction(action) {
-    selectedAction = ACTIONS.includes(action) ? action : 'Clock In';
-    syncActionButtons();
-
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      showToast('Camera unavailable — use dropdown or manual ID');
+    if (typeof Html5Qrcode === 'undefined') {
+      showToast('Scanner library not loaded');
+      setBanner('Camera scanner unavailable — use No QR Attendance', true);
       return;
     }
 
-    const modal = $('scannerModal');
-    const video = $('qrVideo');
-    if (!modal || !video) {
-      showToast(`Selected: ${selectedAction}`);
-      return;
-    }
+    await stopScanner();
+    if ($('cameraBox')) $('cameraBox').classList.add('open');
+    if ($('camText')) $('camText').textContent = `Scanning: ${selectedAction}`;
 
     try {
-      stopScanner();
-      if ('BarcodeDetector' in window) {
-        barcodeDetector = new BarcodeDetector({ formats: ['qr_code', 'code_128'] });
-      }
-      scanStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' } },
-        audio: false
-      });
-      video.srcObject = scanStream;
-      await video.play();
+      html5Qr = new Html5Qrcode('qr-reader');
       isScanning = true;
-      modal.classList.add('open');
-      setScanBanner(`Scanning QR for ${selectedAction}...`, 'scanning');
-      scanRaf = requestAnimationFrame(() => scanFrame(video));
+      await html5Qr.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 210, height: 210 } },
+        async (decodedText) => {
+          if (!isScanning) return;
+          const raw = String(decodedText || '').trim();
+          await stopScanner();
+          if (raw) recordAttendance(raw, selectedAction, { exitReason });
+        },
+        () => {}
+      );
     } catch (err) {
-      stopScanner();
+      await stopScanner();
       showToast('Camera permission denied');
-      setScanBanner('Camera blocked — select employee below', 'error');
+      setBanner('Camera blocked — use No QR Attendance', true);
     }
   }
 
@@ -543,68 +566,127 @@
     }
   }
 
-  // Event bindings
-  document.querySelectorAll('[data-action]').forEach(btn => {
+  function openKpiModal(type) {
+    const modal = $('modal');
+    const title = $('modalTitle');
+    const form = $('staffForm');
+    const list = $('modalList');
+    if (!modal || !title || !list) return;
+    if (form) form.style.display = 'none';
+
+    const statusMap = getStatusMap(todayISO());
+    const all = Object.values(statusMap);
+    let rows = all;
+    if (type === 'present') {
+      title.textContent = 'Present Staff';
+      rows = all.filter(x => x.status !== 'absent');
+    } else if (type === 'absent') {
+      title.textContent = 'Absent Staff';
+      rows = all.filter(x => x.status === 'absent');
+    } else {
+      title.textContent = 'Total Active Staff';
+    }
+
+    list.innerHTML = rows.length === 0
+      ? '<div class="feed-sub" style="text-align:center;padding:12px;">No records</div>'
+      : rows.map(x => `
+          <div class="m-row">
+            <div>
+              <div class="feed-name">${escapeHtml(x.emp.id)} &bull; ${escapeHtml(x.emp.name)}</div>
+              <div class="feed-sub">${escapeHtml(x.emp.dept)} &bull; ${escapeHtml(x.lastTime)}</div>
+            </div>
+            <span class="badge ${x.status}">${escapeHtml(x.lastAction)}</span>
+          </div>
+        `).join('');
+    modal.classList.add('open');
+  }
+
+  // Action buttons
+  document.querySelectorAll('#actions .act-card').forEach(btn => {
+    btn.addEventListener('click', () => startScanner(btn.dataset.action));
+  });
+
+  // Gate Out reasons
+  document.querySelectorAll('#reasonBox .reason-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      const act = btn.dataset.action;
-      if (btn.blur) btn.blur();
-      openScannerForAction(act);
+      exitReason = btn.dataset.reason || 'Personal';
+      document.querySelectorAll('#reasonBox .reason-btn').forEach(b => {
+        b.classList.remove('active-personal', 'active-factory');
+      });
+      btn.classList.add(exitReason === 'Factory Work' ? 'active-factory' : 'active-personal');
     });
   });
 
-  if ($('qrAttendanceSelect')) {
-    $('qrAttendanceSelect').addEventListener('change', (e) => {
-      const val = e.target.value;
-      if (!val) return;
-      handleScannedValue(val);
-      e.target.value = '';
+  if ($('stopBtn')) $('stopBtn').addEventListener('click', stopScanner);
+
+  // No QR collapsible
+  if ($('noQrToggle') && $('noQrBody')) {
+    $('noQrToggle').addEventListener('click', () => {
+      const open = !$('noQrBody').classList.contains('open');
+      $('noQrBody').classList.toggle('open', open);
+      $('noQrToggle').setAttribute('aria-expanded', String(open));
+      if ($('noQrArrow')) $('noQrArrow').innerHTML = open ? '&#9652;' : '&#9662;';
+      if (open) renderBulkList();
     });
   }
 
-  if ($('manualIdForm')) {
-    $('manualIdForm').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const input = $('manualEmpInput');
-      const val = input && input.value.trim();
-      if (!val) return;
-      stopScanner();
-      handleScannedValue(val);
-      input.value = '';
+  if ($('bulkSearch')) $('bulkSearch').addEventListener('input', renderBulkList);
+  if ($('bulkClearBtn')) {
+    $('bulkClearBtn').addEventListener('click', () => {
+      selectedBulkIds.clear();
+      if ($('bulkSearch')) $('bulkSearch').value = '';
+      renderBulkList();
     });
   }
 
-  document.querySelectorAll('[data-reason]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      pendingExitReason = btn.dataset.reason || 'Personal';
-      const id = currentEmp && currentEmp.id;
-      currentEmp = null;
-      const reasonModal = $('gateReasonModal');
-      if (reasonModal) reasonModal.classList.remove('open');
-      if (id) recordAttendance(id, 'Gate Out', pendingExitReason);
+  if ($('bulkSubmitBtn')) {
+    $('bulkSubmitBtn').addEventListener('click', () => {
+      if (selectedBulkIds.size === 0) {
+        showToast('Select at least one employee');
+        return;
+      }
+      const time24 = ($('bulkTime') && $('bulkTime').value) || '';
+      const note = (($('bulkNote') && $('bulkNote').value) || '').trim() || 'No QR';
+      selectedBulkIds.forEach(id => {
+        recordAttendance(id, selectedAction, { time24, note, exitReason, skipDupCheck: true });
+      });
+      selectedBulkIds.clear();
+      if ($('bulkNote')) $('bulkNote').value = '';
+      renderBulkList();
     });
+  }
+
+  // KPI modals
+  document.querySelectorAll('.mini-kpi[data-kpi]').forEach(btn => {
+    btn.addEventListener('click', () => openKpiModal(btn.dataset.kpi));
   });
 
-  if ($('stopScannerBtn')) $('stopScannerBtn').addEventListener('click', stopScanner);
-
-  if ($('darkModeBtn')) {
-    $('darkModeBtn').addEventListener('click', () => {
-      const dark = !document.documentElement.classList.contains('dark');
-      localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
-      applyTheme(dark);
+  // Staff modal
+  if ($('staffBtn') && $('modal')) {
+    $('staffBtn').addEventListener('click', () => {
+      populateDeptDropdown();
+      if ($('modalTitle')) $('modalTitle').textContent = 'Master Staff (Active Only)';
+      if ($('staffForm')) $('staffForm').style.display = 'flex';
+      const active = employees.filter(isEmployeeActive);
+      if ($('modalList')) {
+        $('modalList').innerHTML = active.length === 0
+          ? '<div class="feed-sub" style="text-align:center;padding:10px;">No active employees</div>'
+          : active.map(e => `
+              <div class="m-row">
+                <div>
+                  <div class="feed-name">${escapeHtml(e.id)} &bull; ${escapeHtml(e.name)}</div>
+                  <div class="feed-sub">${escapeHtml(e.dept)} &bull; ${escapeHtml(e.role || 'Operator')}</div>
+                </div>
+                <span class="badge working">Active</span>
+              </div>
+            `).join('');
+      }
+      $('modal').classList.add('open');
     });
   }
 
-  if ($('syncPill')) $('syncPill').addEventListener('click', () => syncQueueNow(true));
-
-  if ($('openStaffBtn') && $('staffModal')) {
-    $('openStaffBtn').addEventListener('click', () => {
-      renderStaffModal();
-      $('staffModal').classList.add('open');
-    });
-  }
-
-  if ($('addStaffForm')) {
-    $('addStaffForm').addEventListener('submit', async (e) => {
+  if ($('staffForm')) {
+    $('staffForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const name = ($('newEmpName') && $('newEmpName').value.trim()) || '';
       const fatherName = ($('newEmpFather') && $('newEmpFather').value.trim()) || '';
@@ -617,8 +699,8 @@
       employees.push(newEmp);
       saveCache();
       e.target.reset();
-      renderStaffModal();
       renderMobile();
+      if ($('staffBtn')) $('staffBtn').click();
       if (navigator.onLine && scriptUrl) {
         try {
           await fetch(scriptUrl, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'addEmployee', employee: newEmp }) });
@@ -632,53 +714,19 @@
     });
   }
 
-  if ($('openSettingsBtn') && $('settingsModal')) {
-    $('openSettingsBtn').addEventListener('click', () => {
-      if ($('shiftStartInput')) $('shiftStartInput').value = shiftTiming.start;
-      if ($('shiftEndInput')) $('shiftEndInput').value = shiftTiming.end;
-      if ($('scriptUrlInput')) $('scriptUrlInput').value = scriptUrl;
-      $('settingsModal').classList.add('open');
+  if ($('syncPill')) $('syncPill').addEventListener('click', () => pullSheetData(true));
+
+  if ($('themeBtn')) {
+    $('themeBtn').addEventListener('click', () => {
+      const dark = !document.documentElement.classList.contains('dark');
+      localStorage.setItem(KEYS.DARK, dark ? '1' : '0');
+      applyTheme(dark);
     });
   }
 
-  if ($('saveSettingsBtn')) {
-    $('saveSettingsBtn').addEventListener('click', () => {
-      shiftTiming = {
-        start: ($('shiftStartInput') && $('shiftStartInput').value) || '09:00',
-        end: ($('shiftEndInput') && $('shiftEndInput').value) || '18:00'
-      };
-      scriptUrl = ($('scriptUrlInput') && $('scriptUrlInput').value.trim()) || DEFAULT_SCRIPT_URL;
-      saveCache();
-      if ($('settingsModal')) $('settingsModal').classList.remove('open');
-      showToast('Settings saved');
-      pullSheetData(false);
-    });
-  }
-
-  if ($('manualSyncBtn')) $('manualSyncBtn').addEventListener('click', () => syncQueueNow(true));
-
-  if ($('resetDemoBtn')) {
-    $('resetDemoBtn').addEventListener('click', () => {
-      if (!confirm('Local cache clear karein?')) return;
-      Object.values(KEYS).forEach(k => localStorage.removeItem(k));
-      employees = [];
-      departments = [];
-      logs = [];
-      offlineQueue = [];
-      deletedKeys = new Set();
-      scriptUrl = DEFAULT_SCRIPT_URL;
-      shiftTiming = { start: '09:00', end: '18:00' };
-      renderMobile();
-      showToast('Cache cleared');
-      pullSheetData(false);
-    });
-  }
-
-  document.querySelectorAll('[data-close]').forEach(el => {
+  document.querySelectorAll('#modal [data-close]').forEach(el => {
     el.addEventListener('click', () => {
-      const targetId = el.dataset.close;
-      if (targetId === 'scannerModal') stopScanner();
-      else if (targetId && $(targetId)) $(targetId).classList.remove('open');
+      if ($('modal')) $('modal').classList.remove('open');
     });
   });
 
