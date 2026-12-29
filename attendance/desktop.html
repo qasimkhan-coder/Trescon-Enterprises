@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head> 
+<head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Trescon Enterprises — Desktop Attendance</title>
@@ -11,7 +11,7 @@
 <style>
 :root {
   --bg: #eef2ff;
-  --surface: rgba(255, 255, 255, 0.95);
+  --surface: #ffffff;
   --card: #ffffff;
   --ink: #0f172a;
   --muted: #64748b;
@@ -19,19 +19,19 @@
   --soft: #f8fafc;
   --pill: #f1f5f9;
   --primary: #ea580c;
-  --shadow: 0 22px 50px rgba(15, 23, 42, 0.14);
+  --shadow: 0 14px 32px rgba(15, 23, 42, 0.08);
   --ui-scale: 1;
 }
 :root.dark {
   --bg: #020617;
-  --surface: rgba(15, 23, 42, 0.97);
+  --surface: #0f172a;
   --card: #1e293b;
   --ink: #f8fafc;
   --muted: #94a3b8;
   --line: #334155;
   --soft: #0f172a;
   --pill: #1e293b;
-  --shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  --shadow: 0 16px 36px rgba(0, 0, 0, 0.45);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'DM Sans', sans-serif; }
 body {
@@ -40,15 +40,7 @@ body {
   display: flex;
   flex-direction: column;
   color: var(--ink);
-  background: radial-gradient(at 0% 0%, #fed7aa 0px, transparent 50%),
-              radial-gradient(at 100% 0%, #bae6fd 0px, transparent 50%),
-              radial-gradient(at 100% 100%, #bbf7d0 0px, transparent 50%),
-              radial-gradient(at 0% 100%, #fde68a 0px, transparent 50%), var(--bg);
-  transition: background 0.4s ease, color 0.3s ease;
-}
-:root.dark body {
-  background: radial-gradient(at 0% 0%, #1e293b 0px, transparent 55%),
-              radial-gradient(at 100% 0%, #0f172a 0px, transparent 55%), #020617;
+  background: var(--bg);
 }
 .app-shell {
   width: 100%;
@@ -57,13 +49,11 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--surface);
-  backdrop-filter: blur(20px);
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 20px;
+  border: 1px solid var(--line);
   box-shadow: var(--shadow);
   padding: 16px 20px 12px;
   zoom: var(--ui-scale);
-  transition: background 0.35s ease, border-color 0.35s ease;
 }
 .top-bar {
   display: flex; align-items: center; justify-content: space-between;
@@ -92,7 +82,6 @@ body {
   position: relative; width: 34px; height: 34px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--card); color: var(--ink);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 .icon-btn:hover { border-color: var(--primary); color: var(--primary); }
 .icon-btn.pending { border-color: #f59e0b; color: #d97706; }
@@ -111,19 +100,6 @@ body {
 .icon-sun { display: none; }
 :root.dark .icon-moon { display: none; }
 :root.dark .icon-sun { display: block; }
-.theme-anim { animation: themePop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes themePop {
-  0% { transform: scale(0.75) rotate(-35deg); }
-  60% { transform: scale(1.15) rotate(12deg); }
-  100% { transform: scale(1) rotate(0deg); }
-}
-.btn-wave { animation: btnWave 0.65s cubic-bezier(0.22, 1, 0.36, 1) !important; }
-@keyframes btnWave {
-  0% { transform: scale(1); }
-  35% { transform: scale(0.92) translateY(-2px); box-shadow: 0 0 0 6px rgba(234, 88, 12, 0.22); }
-  70% { transform: scale(1.05); }
-  100% { transform: scale(1); }
-}
 .meta-strip {
   display: flex; align-items: center; justify-content: space-between;
   padding: 9px 14px; margin-bottom: 12px; border-radius: 14px;
@@ -138,9 +114,9 @@ body {
 .kpi-card {
   background: var(--card); border: 1px solid var(--line); border-radius: 15px;
   padding: 13px 10px; text-align: center; cursor: pointer; color: var(--ink); position: relative; overflow: hidden;
-  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  overflow-anchor: none;
 }
-.kpi-card:hover { transform: translateY(-1px); border-color: #cbd5e1; }
+.kpi-card:hover { border-color: #cbd5e1; }
 .kpi-card.active-kpi { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.18); }
 .kpi-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; }
 .kpi-card.total::before { background: #0f172a; }
@@ -152,7 +128,7 @@ body {
 .kpi-lbl { font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
 .kpi-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 27px; font-weight: 800; margin: 3px 0; }
 .kpi-sub { font-size: 10px; color: var(--muted); font-weight: 600; }
-.desktop-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: stretch; }
+.desktop-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 12px; align-items: stretch; overflow-anchor: none; }
 .panel {
   background: var(--card); border: 1px solid var(--line); border-radius: 18px;
   padding: 14px; display: flex; flex-direction: column; min-width: 0;
@@ -198,6 +174,7 @@ tbody tr:hover { background: var(--soft); }
 .badge.break { background: #fef3c7; color: #b45309; }
 .badge.out { background: #dbeafe; color: #1d4ed8; }
 .badge.absent { background: #fee2e2; color: #b91c1c; }
+.badge.inactive { background: #e2e8f0; color: #475569; }
 .badge.gate-p { background: #ffe4e6; color: #be123c; }
 .badge.gate-f { background: #ccfbf1; color: #0f766e; }
 .footer { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
@@ -212,7 +189,7 @@ tbody tr:hover { background: var(--soft); }
 .m-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .form-group label { display: block; font-size: 10.5px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(16px); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 400; }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%) translateY(16px); background: #0f172a; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s ease, transform 0.2s ease; z-index: 400; }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 </style>
 </head>
@@ -262,7 +239,7 @@ tbody tr:hover { background: var(--soft); }
       <strong style="font-size:12px;">FACTORY TIMING:</strong>
       <span id="desktopTimingText" style="font-size:12px;font-weight:700;">09:00 AM to 06:00 PM</span>
     </div>
-    <span class="date-pill" id="desktopDatePill">28-Dec-2026</span>
+    <span class="date-pill" id="desktopDatePill">29-Dec-2026</span>
   </div>
 
   <div class="kpi-grid">
@@ -295,7 +272,7 @@ tbody tr:hover { background: var(--soft); }
         </div>
         <div class="report-controls">
           <input type="text" class="field" id="searchInput" placeholder="Search Name, ID, Dept..." style="width:185px;" />
-          <input type="date" class="field" id="dateFilter" value="2026-12-28" style="width:142px;" />
+          <input type="date" class="field" id="dateFilter" style="width:142px;" />
         </div>
       </div>
 
@@ -359,7 +336,7 @@ tbody tr:hover { background: var(--soft); }
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn-primary" id="saveSettingsBtn">Save</button>
         <button type="button" class="btn-outline" id="manualSyncBtn">Sync Queue</button>
-        <button type="button" class="btn-danger" id="resetDemoBtn">Reset</button>
+        <button type="button" class="btn-danger" id="resetDemoBtn">Clear Cache</button>
       </div>
     </div>
   </div>
