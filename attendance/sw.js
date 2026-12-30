@@ -3,7 +3,7 @@ const ASSETS = [
   './mobile.html',
   './mobile.js',
   './manifest.webmanifest',
-  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js' 
 ];
 
 self.addEventListener('install', e => {
