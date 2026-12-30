@@ -1,6 +1,6 @@
 {
-  "name": "Trescon Enterprises — QR Attendance",
-  "short_name": "Trescon QR",
+  "name": "Trescon Ent. QR Attendance",
+  "short_name": "Trescon Attendance",
   "start_url": "./mobile.html",
   "scope": "./",
   "display": "standalone",
