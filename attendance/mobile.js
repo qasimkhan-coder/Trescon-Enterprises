@@ -8,7 +8,7 @@ const CONFIG = {
     QUEUE: 'trescon_qr_queue_v2',
     DEL_QUEUE: 'trescon_qr_del_queue_v2',
     THEME: 'trescon_qr_theme_v1',
-    SCALE: 'trescon_ui_scale'
+    SCALE: 'trescon_ui_scale' 
   },
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
