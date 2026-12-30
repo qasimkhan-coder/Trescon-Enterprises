@@ -1,4 +1,4 @@
-const CACHE = 'trescon-qr-v3';
+const CACHE = 'trescon-qr-v4';
 const ASSETS = [
   './mobile.html',
   './mobile.js',
@@ -7,7 +7,9 @@ const ASSETS = [
 
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(() => {})
+    caches.open(CACHE).then(c =>
+      Promise.allSettled(ASSETS.map(url => c.add(url)))
+    )
   );
   self.skipWaiting();
 });
@@ -31,7 +33,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request, { cache: 'no-store' })
       .then(res => {
-        if (res && res.ok) {
+        if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(e.request, copy));
         }
