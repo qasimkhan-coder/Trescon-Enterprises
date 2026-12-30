@@ -657,33 +657,48 @@ async function toggleScanner(action) {
   await stopScanner();
 
   if (typeof Html5Qrcode === 'undefined') {
-    showScanBanner(`${action} selected`, '');
+    showScanBanner('Scanner library offline — reload online once', action, true);
     return;
   }
   document.getElementById('cameraBox').classList.add('open');
   document.getElementById('camText').textContent = `Scanning: ${action}`;
   try {
-    state.html5Qr = new Html5Qrcode('qr-reader');
+    state.html5Qr = new Html5Qrcode('qr-reader', {
+      experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+    });
     state.isScanning = true;
     await state.html5Qr.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: 180 },
+      {
+        fps: 15,
+        qrbox: (viewfinderWidth, viewfinderHeight) => {
+          const size = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+          return { width: size, height: size };
+        },
+        videoConstraints: {
+          facingMode: 'environment',
+          width: { ideal: 1280 },
+          height: { ideal: 720 }
+        }
+      },
       async (txt) => {
         if (!state.isScanning) return;
         const normId = normalizeEmpId(txt);
         const now = Date.now();
         if (state.lastScan.id === normId && now - state.lastScan.at < CONFIG.SCAN_COOLDOWN_MS) return;
         state.lastScan = { id: normId, at: now };
-        await stopScanner();
+        state.isScanning = false;
         markPunch(normId, { action: state.selectedAction, notes: 'QR Scan' });
+        stopScanner();
       },
       () => {}
     );
-  } catch (_) {
+  } catch (err) {
     await stopScanner();
-    showScanBanner(`${action} selected`, '');
+    showScanBanner('Camera error — use manual ID', action, true);
   }
 }
+
 
 /* ---------------- UI & Events ---------------- */
 let appScale = 100;
