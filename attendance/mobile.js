@@ -353,8 +353,9 @@ async function fetchSheetData() {
     }
     saveCache();
     renderAll();
-  } catch (_) {
-    showToast('Sheet fetch failed — offline cache active');
+  } catch (err) {
+    console.error('Sheet fetch error:', err);
+    showToast(hasValidApiUrl() ? 'Sheet fetch failed — check URL/access' : 'Set APPS_SCRIPT_URL first');
   } finally {
     state.isSyncing = false;
     updateNetChip();
