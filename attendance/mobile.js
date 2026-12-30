@@ -672,7 +672,8 @@ async function toggleScanner(action) {
       {
         fps: 15,
         qrbox: (viewfinderWidth, viewfinderHeight) => {
-          const size = Math.max(200, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.88));
+          const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
+          const size = Math.max(180, Math.min(260, Math.floor(minEdge * 0.72)));
           return { width: size, height: size };
         },
         videoConstraints: {
