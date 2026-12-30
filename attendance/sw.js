@@ -1,17 +1,24 @@
-const CACHE = 'trescon-qr-v5';
+const CACHE = 'trescon-qr-v6';
 const ASSETS = [
   './mobile.html',
   './mobile.js',
-  './manifest.webmanifest',
-  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js' 
+  './manifest.webmanifest'
+];
+const CDN_ASSETS = [
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(
-    caches.open(CACHE).then(c =>
-      Promise.allSettled(ASSETS.map(url => c.add(url)))
-    )
-  );
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS);
+    for (const url of CDN_ASSETS) {
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (res.ok) await cache.put(url, res);
+      } catch (_) {}
+    }
+  })());
   self.skipWaiting();
 });
 
@@ -30,22 +37,36 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.hostname.includes('script.google.com')) return;
 
+  const isStaticAsset =
+    url.origin === self.location.origin ||
+    url.hostname.includes('unpkg.com');
+
+  if (isStaticAsset) {
+    e.respondWith(
+      caches.match(e.request).then(cached => {
+        const networkFetch = fetch(e.request)
+          .then(res => {
+            if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) {
+              const copy = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, copy));
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
+      })
+    );
+    return;
+  }
+
   e.respondWith(
-    fetch(e.request, { cache: 'no-store' })
-      .then(res => {
-        if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
-        return res;
-      })
-      .catch(async () => {
-        const cached = await caches.match(e.request);
-        if (cached) return cached;
-        if (e.request.mode === 'navigate') {
-          return caches.match('./mobile.html');
-        }
-        return new Response('', { status: 504, statusText: 'Offline' });
-      })
+    fetch(e.request).catch(async () => {
+      const cached = await caches.match(e.request);
+      if (cached) return cached;
+      if (e.request.mode === 'navigate') {
+        return caches.match('./mobile.html');
+      }
+      return new Response('', { status: 504, statusText: 'Offline' });
+    })
   );
 });
