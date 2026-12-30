@@ -1,7 +1,8 @@
-const CACHE = 'trescon-qr-v4';
+const CACHE = 'trescon-qr-v5';
 const ASSETS = [
   './mobile.html',
   './mobile.js',
+  './manifest.webmanifest',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
 
@@ -27,7 +28,6 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   const url = new URL(e.request.url);
-  // Google Apps Script API calls always go to network
   if (url.hostname.includes('script.google.com')) return;
 
   e.respondWith(
