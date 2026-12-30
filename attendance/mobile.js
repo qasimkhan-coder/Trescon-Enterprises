@@ -1,7 +1,7 @@
 'use strict';
 
 const CONFIG = {
-  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/REPLACE_WITH_YOUR_DEPLOYMENT_ID/exec',
+  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/YOUR_ACTUAL_DEPLOYMENT_ID/exec',
   STORAGE_KEYS: {
     STAFF: 'trescon_qr_staff_v2',
     PUNCHES: 'trescon_qr_punches_v2',
