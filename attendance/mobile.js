@@ -75,8 +75,24 @@ function formatTimeLabel(hhmm) {
 
 function normalizePayType(raw) {
   const v = String(raw || '').trim().toLowerCase();
-  if (v.includes('daily') || v.includes('wager') || v.includes('dihadi')) return 'daily';
+  if (v.includes('daily') || v.includes('wager') || v === 'dw' || v.includes('dihadi')) return 'daily';
   return 'salary';
+}
+
+function normalizeStaffRow(row) {
+  const id = normalizeEmpId(row.id || row.empId || row['QR Badge Link / Value'] || '');
+  return {
+    id,
+    name: String(row.name || row.fullName || row['Full Name'] || id).trim(),
+    dept: String(row.dept || row.department || row['Department / Section'] || 'General').trim(),
+    designation: String(row.designation || row['Designation'] || '').trim(),
+    // Column M ("SL / DW") se payType read hoga
+    payType: normalizePayType(
+      row.slDw ?? row['SL / DW'] ?? row.payType ?? row['Pay Type'] ?? row['Salary / Daily'] ?? 'salary'
+    ),
+    shiftStart: String(row.shiftStart || row['Shift Start'] || '').trim(),
+    status: String(row.status || row['Status'] || 'Active').trim()
+  };
 }
 
 function playBeep() {
