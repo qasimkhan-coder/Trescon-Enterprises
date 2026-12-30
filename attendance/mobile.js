@@ -3,9 +3,10 @@
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/REPLACE_WITH_YOUR_DEPLOYMENT_ID/exec',
   STORAGE_KEYS: {
-    STAFF: 'trescon_qr_staff_v1',
-    PUNCHES: 'trescon_qr_punches_v1',
-    QUEUE: 'trescon_qr_queue_v1',
+    STAFF: 'trescon_qr_staff_v2',
+    PUNCHES: 'trescon_qr_punches_v2',
+    QUEUE: 'trescon_qr_queue_v2',
+    DEL_QUEUE: 'trescon_qr_del_queue_v2',
     THEME: 'trescon_qr_theme_v1',
     SCALE: 'trescon_ui_scale'
   },
@@ -21,6 +22,7 @@ const state = {
   staff: [],
   punches: [],
   queue: [],
+  deleteQueue: [],
   filter: 'salary',
   searchQuery: '',
   punchQuery: '',
@@ -63,6 +65,19 @@ function formatDateLabel(isoDate) {
   return `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}`;
 }
 
+function normalizeDateKey(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return formatDateLabel(s);
+  const m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})$/);
+  if (m) {
+    const day = m[1].padStart(2, '0');
+    const mon = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+    return `${day}-${mon}-${m[3]}`;
+  }
+  return s;
+}
+
 function formatTimeLabel(hhmm) {
   if (!hhmm) return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const [hStr, mStr] = hhmm.split(':');
@@ -79,20 +94,8 @@ function normalizePayType(raw) {
   return 'salary';
 }
 
-function normalizeStaffRow(row) {
-  const id = normalizeEmpId(row.id || row.empId || row['QR Badge Link / Value'] || '');
-  return {
-    id,
-    name: String(row.name || row.fullName || row['Full Name'] || id).trim(),
-    dept: String(row.dept || row.department || row['Department / Section'] || 'General').trim(),
-    designation: String(row.designation || row['Designation'] || '').trim(),
-    // Column M ("SL / DW") se payType read hoga
-    payType: normalizePayType(
-      row.slDw ?? row['SL / DW'] ?? row.payType ?? row['Pay Type'] ?? row['Salary / Daily'] ?? 'salary'
-    ),
-    shiftStart: String(row.shiftStart || row['Shift Start'] || '').trim(),
-    status: String(row.status || row['Status'] || 'Active').trim()
-  };
+function hasValidApiUrl() {
+  return Boolean(CONFIG.APPS_SCRIPT_URL) && !CONFIG.APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID');
 }
 
 function playBeep() {
@@ -140,6 +143,7 @@ function saveCache() {
     localStorage.setItem(CONFIG.STORAGE_KEYS.STAFF, JSON.stringify(state.staff));
     localStorage.setItem(CONFIG.STORAGE_KEYS.PUNCHES, JSON.stringify(state.punches));
     localStorage.setItem(CONFIG.STORAGE_KEYS.QUEUE, JSON.stringify(state.queue));
+    localStorage.setItem(CONFIG.STORAGE_KEYS.DEL_QUEUE, JSON.stringify(state.deleteQueue));
   } catch (_) {}
 }
 
@@ -148,17 +152,19 @@ function loadCache() {
     state.staff = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.STAFF) || '[]');
     state.punches = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.PUNCHES) || '[]');
     state.queue = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.QUEUE) || '[]');
+    state.deleteQueue = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.DEL_QUEUE) || '[]');
   } catch (_) {
     state.staff = [];
     state.punches = [];
     state.queue = [];
+    state.deleteQueue = [];
   }
 }
 
 /* ---------------- Attendance Rules Engine ---------------- */
 function getTodayPunchesFor(empId, todayLabel) {
   return state.punches
-    .filter(p => p.id === empId && p.date === todayLabel)
+    .filter(p => p.id === empId && normalizeDateKey(p.date) === todayLabel)
     .sort((a, b) => (a.seq || 0) - (b.seq || 0));
 }
 
@@ -201,68 +207,49 @@ function computeEmpDayState(emp, todayLabel) {
   }
 
   return {
-    empPunches,
-    hasClockIn,
-    hasClockOut,
-    breakOpen,
-    gateOpen,
-    hasBreakToday,
-    lastAction,
-    lastTime,
-    status
+    empPunches, hasClockIn, hasClockOut, breakOpen, gateOpen,
+    hasBreakToday, lastAction, lastTime, status
   };
 }
 
 function validatePunch(emp, action, dateLabel) {
-  if (!emp) {
-    return { ok: false, reason: 'Employee not found in Google Sheet.' };
-  }
+  if (!emp) return { ok: false, reason: 'Employee not found in Google Sheet.' };
   if (String(emp.status || 'Active').toLowerCase() === 'inactive') {
     return { ok: false, reason: `${emp.id} is Inactive.` };
   }
-
-  const payType = normalizePayType(emp.payType);
-  if (payType === 'daily' && !CONFIG.DAILY_WAGER_ACTIONS.has(action)) {
+  if (normalizePayType(emp.payType) === 'daily' && !CONFIG.DAILY_WAGER_ACTIONS.has(action)) {
     return { ok: false, reason: 'Daily Wager: sirf Clock In aur Clock Out allowed hain.' };
   }
 
-  const day = computeEmpDayState(emp, dateLabel);
-
+  const day = computeEmpDayState(emp, normalizeDateKey(dateLabel));
   switch (action) {
     case 'Clock In':
-      if (day.hasClockIn) return { ok: false, reason: 'Clock In din mein sirf 1 baar ho sakta hai.' };
-      return { ok: true };
-
+      return day.hasClockIn ? { ok: false, reason: 'Clock In din mein sirf 1 baar ho sakta hai.' } : { ok: true };
     case 'Clock Out':
       if (!day.hasClockIn) return { ok: false, reason: 'Pehle Clock In zaroori hai.' };
       if (day.hasClockOut) return { ok: false, reason: 'Clock Out din mein sirf 1 baar ho sakta hai.' };
       if (day.breakOpen) return { ok: false, reason: 'Pehle Break Out complete karein.' };
       if (day.gateOpen) return { ok: false, reason: 'Pehle Gate In complete karein.' };
       return { ok: true };
-
     case 'Break':
       if (!day.hasClockIn) return { ok: false, reason: 'Pehle Clock In zaroori hai.' };
       if (day.hasClockOut) return { ok: false, reason: 'Clock Out ke baad Break nahi ho sakti.' };
       if (day.gateOpen) return { ok: false, reason: 'Gate Out ke dauran Break nahi ho sakti.' };
       if (day.breakOpen) return { ok: false, reason: 'Break pehle se open hai; pehle Break Out karein.' };
       return { ok: true };
-
     case 'Break Out':
       if (!day.hasClockIn) return { ok: false, reason: 'Pehle Clock In zaroori hai.' };
       if (!day.breakOpen) return { ok: false, reason: 'Break Out sirf tab jab Break open ho.' };
       return { ok: true };
-
     case 'Gate Out':
       if (!day.hasClockIn) return { ok: false, reason: 'Pehle Clock In zaroori hai.' };
       if (day.hasClockOut) return { ok: false, reason: 'Clock Out ke baad Gate Out nahi ho sakta.' };
       if (day.gateOpen) return { ok: false, reason: 'Gate Out pehle se open hai; pehle Gate In karein.' };
       return { ok: true };
-
     case 'Gate In':
       if (!day.hasClockIn) return { ok: false, reason: 'Pehle Clock In zaroori hai.' };
       if (!day.gateOpen) return { ok: false, reason: 'Gate In sirf tab jab Gate Out open ho.' };
       return { ok: true };
-
     default:
       return { ok: false, reason: 'Invalid attendance action.' };
   }
@@ -273,6 +260,7 @@ function updateNetChip() {
   const chip = document.getElementById('netChip');
   const label = document.getElementById('netLabel');
   const syncTag = document.getElementById('syncTag');
+  const pendingTotal = state.queue.length + state.deleteQueue.length;
   const online = navigator.onLine;
 
   chip.classList.remove('offline', 'syncing');
@@ -283,9 +271,9 @@ function updateNetChip() {
     chip.classList.add('offline');
     label.textContent = 'Offline';
   } else {
-    label.textContent = state.queue.length ? `Queue (${state.queue.length})` : 'Online';
+    label.textContent = pendingTotal ? `Queue (${pendingTotal})` : 'Online';
   }
-  syncTag.textContent = state.queue.length ? `Sync (${state.queue.length})` : 'Sync';
+  syncTag.textContent = pendingTotal ? `Sync (${pendingTotal})` : 'Sync';
 }
 
 function normalizeStaffRow(row) {
@@ -295,8 +283,7 @@ function normalizeStaffRow(row) {
     name: String(row.name || row.fullName || row['Full Name'] || id).trim(),
     dept: String(row.dept || row.department || row['Department / Section'] || 'General').trim(),
     designation: String(row.designation || row['Designation'] || '').trim(),
-    payType: normalizePayType(row.payType || row['Pay Type'] || row['Salary / Daily'] || 'salary'),
-    shiftStart: String(row.shiftStart || row['Shift Start'] || '').trim(),
+    payType: normalizePayType(row.slDw ?? row['SL / DW'] ?? row.payType ?? row['Pay Type'] ?? 'salary'),
     status: String(row.status || row['Status'] || 'Active').trim()
   };
 }
@@ -307,27 +294,35 @@ function normalizePunchRow(row, idx = 0) {
   const status =
     action === 'Clock Out' ? 'out' :
     (action === 'Break' || action === 'Gate Out') ? 'break' : 'working';
+  const date = normalizeDateKey(row.date || row['Date'] || formatDateLabel(getTodayIso()));
+  const time = String(row.time || row['Timestamp'] || '').trim();
   return {
-    uid: row.uid || `${id}-${row.date || ''}-${row.time || ''}-${idx}`,
+    uid: row.uid || `${id}|${date}|${action}|${time}|${idx}`,
     seq: Number(row.seq || idx + 1),
     id,
     name: String(row.name || row['Employee Name'] || id).trim(),
     dept: String(row.dept || row['Department / Section'] || 'General').trim(),
     action,
     status,
-    date: String(row.date || row['Date'] || formatDateLabel(getTodayIso())).trim(),
-    time: String(row.time || row['Timestamp'] || '').trim(),
+    date,
+    time,
     mode: String(row.mode || row['Device / Mode'] || 'Online').trim(),
     notes: String(row.notes || row['Notes / Remarks'] || '').trim(),
     pending: Boolean(row.pending)
   };
 }
 
+function isSamePunchRecord(a, b) {
+  return (
+    normalizeEmpId(a.id) === normalizeEmpId(b.id) &&
+    normalizeDateKey(a.date) === normalizeDateKey(b.date) &&
+    String(a.action || '').trim().toLowerCase() === String(b.action || '').trim().toLowerCase() &&
+    String(a.time || '').trim().toLowerCase() === String(b.time || '').trim().toLowerCase()
+  );
+}
+
 async function fetchSheetData() {
-  if (!CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID')) {
-    return;
-  }
-  if (!navigator.onLine) {
+  if (!hasValidApiUrl() || !navigator.onLine) {
     updateNetChip();
     return;
   }
@@ -335,7 +330,8 @@ async function fetchSheetData() {
   state.isSyncing = true;
   updateNetChip();
   try {
-    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&date=${encodeURIComponent(formatDateLabel(getTodayIso()))}&_=${Date.now()}`;
+    const todayLabel = formatDateLabel(getTodayIso());
+    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&date=${encodeURIComponent(todayLabel)}&_=${Date.now()}`;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -344,8 +340,15 @@ async function fetchSheetData() {
       state.staff = data.employees.map(normalizeStaffRow).filter(e => e.id);
     }
     if (Array.isArray(data.attendance)) {
-      const serverPunches = data.attendance.map((r, i) => normalizePunchRow(r, i));
-      const pendingPunches = state.queue.map((q, i) => normalizePunchRow({ ...q, pending: true }, 100000 + i));
+      const serverPunches = data.attendance
+        .map((r, i) => normalizePunchRow(r, i))
+        .filter(p => p.date === todayLabel)
+        .filter(p => !state.deleteQueue.some(d => isSamePunchRecord(d, p)));
+
+      const pendingPunches = state.queue
+        .filter(q => normalizeDateKey(q.date) === todayLabel)
+        .map((q, i) => normalizePunchRow({ ...q, pending: true }, 100000 + i));
+
       state.punches = [...pendingPunches, ...serverPunches];
     }
     saveCache();
@@ -358,55 +361,74 @@ async function fetchSheetData() {
   }
 }
 
-async function postPunchToSheet(payload) {
-  if (!CONFIG.APPS_SCRIPT_URL || CONFIG.APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID')) {
-    return false;
-  }
+async function postToSheet(body) {
+  if (!hasValidApiUrl()) return false;
   const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json().catch(() => ({ ok: true }));
-  return json.ok !== false;
+  return json.status !== 'error' && json.ok !== false;
 }
 
-async function flushQueue() {
-  if (!navigator.onLine || !state.queue.length || state.isSyncing) return;
+async function flushQueues() {
+  if (!navigator.onLine || state.isSyncing) return;
+  if (!state.queue.length && !state.deleteQueue.length) return;
+
   state.isSyncing = true;
   updateNetChip();
-  const remaining = [];
-  for (const item of state.queue) {
+
+  const remainingDeletes = [];
+  for (const delItem of state.deleteQueue) {
     try {
-      const ok = await postPunchToSheet({ action: 'punch', payload: item });
-      if (!ok) remaining.push(item);
+      const ok = await postToSheet({ action: 'deletePunch', payload: delItem });
+      if (!ok) remainingDeletes.push(delItem);
     } catch (_) {
-      remaining.push(item);
+      remainingDeletes.push(delItem);
     }
   }
-  state.queue = remaining;
+  state.deleteQueue = remainingDeletes;
+
+  const remainingPunches = [];
+  for (const item of state.queue) {
+    try {
+      const ok = await postToSheet({ action: 'punch', payload: item });
+      if (!ok) remainingPunches.push(item);
+    } catch (_) {
+      remainingPunches.push(item);
+    }
+  }
+  state.queue = remainingPunches;
+
   state.punches = state.punches.map(p => ({
     ...p,
     pending: state.queue.some(q => q.uid === p.uid)
   }));
+
   saveCache();
   state.isSyncing = false;
   updateNetChip();
   renderAll();
 }
 
-/* ---------------- Punching ---------------- */
+/* ---------------- Punching & Delete ---------------- */
 async function markPunch(rawId, opts = {}) {
   const id = normalizeEmpId(rawId);
   if (!id) return;
 
   const emp = state.staff.find(e => e.id === id);
   const action = opts.action || state.selectedAction;
-  const isoDate = opts.isoDate || getTodayIso();
-  const date = opts.date || formatDateLabel(isoDate);
-  const time = opts.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const todayIso = getTodayIso();
+  const todayLabel = formatDateLabel(todayIso);
+  const date = normalizeDateKey(opts.date || todayLabel);
+  if (date !== todayLabel) {
+    showScanBanner('Sirf aaj ki date allow hai', todayLabel, true);
+    return;
+  }
 
+  const time = opts.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const check = validatePunch(emp, action, date);
   if (!check.ok) {
     showScanBanner(check.reason, id, true);
@@ -418,9 +440,8 @@ async function markPunch(rawId, opts = {}) {
     action === 'Clock Out' ? 'out' :
     (action === 'Break' || action === 'Gate Out') ? 'break' : 'working';
 
-  const uid = `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const punch = {
-    uid,
+    uid: `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     seq: Date.now(),
     id,
     name: emp.name,
@@ -435,9 +456,7 @@ async function markPunch(rawId, opts = {}) {
   };
 
   state.punches.unshift(punch);
-  if (!navigator.onLine) {
-    state.queue.push(punch);
-  }
+  if (!navigator.onLine) state.queue.push(punch);
   saveCache();
   renderAll();
   playBeep();
@@ -445,7 +464,7 @@ async function markPunch(rawId, opts = {}) {
 
   if (navigator.onLine) {
     try {
-      await postPunchToSheet({ action: 'punch', payload: punch });
+      await postToSheet({ action: 'punch', payload: punch });
     } catch (_) {
       punch.pending = true;
       state.queue.push(punch);
@@ -463,15 +482,34 @@ async function deletePunch(uid) {
   const idx = state.punches.findIndex(p => p.uid === uid);
   if (idx === -1) return;
   const [removed] = state.punches.splice(idx, 1);
+
+  const wasQueued = state.queue.some(q => q.uid === uid);
   state.queue = state.queue.filter(q => q.uid !== uid);
+  if (!wasQueued) {
+    state.deleteQueue.push({
+      id: removed.id,
+      date: removed.date,
+      action: removed.action,
+      time: removed.time
+    });
+  }
+
   saveCache();
   renderAll();
+  updateNetChip();
   showToast(`Removed ${removed.id} (${removed.action})`);
 
-  if (navigator.onLine && CONFIG.APPS_SCRIPT_URL && !CONFIG.APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID')) {
+  if (!wasQueued && navigator.onLine && hasValidApiUrl()) {
     try {
-      await postPunchToSheet({ action: 'deletePunch', payload: removed });
-    } catch (_) {}
+      const ok = await postToSheet({ action: 'deletePunch', payload: removed });
+      if (ok) {
+        state.deleteQueue = state.deleteQueue.filter(d => !isSamePunchRecord(d, removed));
+        saveCache();
+        updateNetChip();
+      }
+    } catch (_) {
+      showToast('Delete queued for sheet sync');
+    }
   }
 }
 
@@ -522,7 +560,7 @@ function renderAll() {
   document.getElementById('cAbsent').textContent = enriched.filter(x => !x.day.hasClockIn).length;
   document.getElementById('cOut').textContent = enriched.filter(x => x.day.hasClockOut).length;
 
-  const todayPunches = state.punches.filter(p => p.date === todayLabel);
+  const todayPunches = state.punches.filter(p => normalizeDateKey(p.date) === todayLabel);
   const actionCounts = Object.fromEntries(CONFIG.ALL_ACTIONS.map(a => [a, 0]));
   for (const p of todayPunches) {
     if (actionCounts[p.action] !== undefined) actionCounts[p.action] += 1;
@@ -561,13 +599,13 @@ function renderAll() {
   const pq = state.punchQuery.trim().toLowerCase();
   document.getElementById('punchSearchClear').classList.toggle('show', state.punchQuery.length > 0);
   const filteredPunches = pq
-    ? state.punches.filter(p =>
+    ? todayPunches.filter(p =>
         (p.id || '').toLowerCase().includes(pq) ||
         (p.name || '').toLowerCase().includes(pq) ||
         (p.dept || '').toLowerCase().includes(pq) ||
         (p.action || '').toLowerCase().includes(pq)
       )
-    : state.punches;
+    : todayPunches;
 
   document.getElementById('punchCount').textContent = filteredPunches.length;
   document.getElementById('feedList').innerHTML = filteredPunches.length
@@ -590,7 +628,7 @@ function renderAll() {
         </div>
       </div>
     `).join('')
-    : '<div class="emp-sub" style="text-align:center;padding:12px;">No punches yet</div>';
+    : '<div class="emp-sub" style="text-align:center;padding:12px;">No punches today</div>';
 }
 
 /* ---------------- QR Scanner ---------------- */
@@ -694,8 +732,7 @@ function bindEvents() {
     if (!val) return;
     markPunch(val, {
       action: manualActionEl.value || state.selectedAction,
-      isoDate: manualDateEl.value || getTodayIso(),
-      date: formatDateLabel(manualDateEl.value || getTodayIso()),
+      date: formatDateLabel(getTodayIso()),
       time: formatTimeLabel(manualTimeEl.value),
       notes: 'No QR'
     });
@@ -758,7 +795,7 @@ function bindEvents() {
 
   document.getElementById('demoSync').onclick = async () => {
     drawer.classList.remove('open');
-    await flushQueue();
+    await flushQueues();
     await fetchSheetData();
     showToast('Synced with Google Sheet');
   };
@@ -775,7 +812,7 @@ function bindEvents() {
 
   window.addEventListener('online', async () => {
     updateNetChip();
-    await flushQueue();
+    await flushQueues();
     await fetchSheetData();
   });
   window.addEventListener('offline', updateNetChip);
@@ -799,6 +836,6 @@ function bindEvents() {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
-  await flushQueue();
+  await flushQueues();
   await fetchSheetData();
 })();
