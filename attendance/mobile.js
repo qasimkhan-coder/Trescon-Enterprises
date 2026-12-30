@@ -672,7 +672,7 @@ async function toggleScanner(action) {
       {
         fps: 15,
         qrbox: (viewfinderWidth, viewfinderHeight) => {
-          const size = Math.max(180, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72));
+          const size = Math.max(200, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.88));
           return { width: size, height: size };
         },
         videoConstraints: {
@@ -693,11 +693,12 @@ async function toggleScanner(action) {
       },
       () => {}
     );
-  } catch (err) {
+  } catch (_) {
     await stopScanner();
     showScanBanner('Camera error — use manual ID', action, true);
   }
 }
+
 
 
 /* ---------------- UI & Events ---------------- */
