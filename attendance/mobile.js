@@ -16,7 +16,6 @@ const CONFIG = {
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
   SCAN_COOLDOWN_MS: 1800,
-  /* Next-day auto-close cutoff hour (09:00 AM factory start time) */
   AUTO_CLOSE_HOUR: 9,
   AUTO_CLOSE_TIME_LABEL: '09:00 AM'
 };
@@ -89,13 +88,42 @@ function formatDateLabel(isoDate) {
   return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
 }
 
-/* Format used strictly for Google Apps Script API queries (DD-MMM-YYYY) */
 function formatDateForApi(isoDate) {
   const src = isoDate || getTodayIso();
   const [y, m, d] = src.split('-');
   const mi = parseInt(m, 10) - 1;
   if (!y || mi < 0 || mi > 11 || !d) return src;
   return `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}`;
+}
+
+/* Normalizes any date string into "DD MMM YYYY" for reliable matching */
+function normalizeDateKey(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  /* YYYY-MM-DD */
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(s)) {
+    const [y, m, d] = s.split(/[-/]/);
+    const mi = parseInt(m, 10) - 1;
+    if (mi >= 0 && mi < 12) return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
+  }
+  /* DD-MMM-YYYY or DD/MMM/YYYY or DD MMM YYYY */
+  const m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})$/);
+  if (m) {
+    const day = m[1].padStart(2, '0');
+    const mon = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+    return `${day} ${mon} ${m[3]}`;
+  }
+  /* DD/MM/YYYY or DD-MM-YYYY */
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+  if (dmy) {
+    const mi = parseInt(dmy[2], 10) - 1;
+    if (mi >= 0 && mi < 12) return `${dmy[1].padStart(2, '0')} ${MONTHS[mi]} ${dmy[3]}`;
+  }
+  const d = new Date(s);
+  if (!Number.isNaN(d.getTime())) {
+    return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  return s;
 }
 
 function formatTime24To12(hhmm) {
@@ -225,26 +253,8 @@ function loadCache() {
 }
 
 /* =========================================================================
-   4. ATTENDANCE RULES & CONDITIONS ENGINE (EDIT FUTURE RULES HERE)
-   -------------------------------------------------------------------------
-   ACTIVE RULES:
-   [R1] Clock In is required first before any other action.
-   [R2] Daily Wager employees are only allowed Clock In and Clock Out.
-   [R3] Break is only allowed when Clocked In and NOT currently Gate Out
-        (must be inside the factory: either Clock In or Gate In completed).
-   [R4] Break Out is only allowed when a Break is currently open.
-   [R5] Gate Out requires a reason sub-tag: "Factory Work" or "Personal Work".
-   [R6] Gate In is only allowed when Gate Out is currently open.
-   [R7] Direct Clock Out IS ALLOWED while Gate Out is open (no Gate In needed).
-   [R8] Overnight Shift: Employees without Clock Out do NOT reset at 12:00 AM.
-   [R9] Auto-Close Cutoff: Any unclosed overnight shift is automatically closed
-        at 09:00 AM on the next day when factory timing begins.
+   4. ATTENDANCE RULES & CONDITIONS ENGINE
    ========================================================================= */
-
-/**
- * Returns chronological punches for an employee, including active overnight
- * punches from the previous day if the shift was never closed.
- */
 function getActiveShiftPunchesFor(empId, todayLabel, yesterdayLabel) {
   const todayPunches = state.punches
     .filter(p => p.id === empId && normalizeDateKey(p.date) === todayLabel)
@@ -258,7 +268,6 @@ function getActiveShiftPunchesFor(empId, todayLabel, yesterdayLabel) {
   const yestClockOut = yestPunches.some(p => getBaseAction(p.action) === 'Clock Out');
   const hasOpenOvernight = yestClockIn && !yestClockOut;
 
-  /* Rule [R8]: Carry over yesterday's unclosed shift until 09:00 AM or Clock Out */
   if (hasOpenOvernight) {
     return {
       punches: [...yestPunches, ...todayPunches],
@@ -274,10 +283,6 @@ function getActiveShiftPunchesFor(empId, todayLabel, yesterdayLabel) {
   };
 }
 
-/**
- * Rule [R9]: Automatically closes any unclosed overnight shift once the
- * current time reaches or passes 09:00 AM (factory start time).
- */
 async function enforceOvernightAutoClose() {
   const now = new Date();
   if (now.getHours() < CONFIG.AUTO_CLOSE_HOUR) return;
@@ -329,9 +334,6 @@ async function enforceOvernightAutoClose() {
   }
 }
 
-/**
- * Computes current live status of an employee for Home KPIs and rule checks.
- */
 function computeEmpDayState(emp, todayLabel, yesterdayLabel) {
   const shift = getActiveShiftPunchesFor(emp.id, todayLabel, yesterdayLabel);
   let hasClockIn = false;
@@ -391,10 +393,6 @@ function computeEmpDayState(emp, todayLabel, yesterdayLabel) {
   };
 }
 
-/**
- * Validates whether a requested punch action is allowed for an employee.
- * Returns { ok: true } or { ok: false, reason: 'English message' }.
- */
 function validatePunch(emp, actionLabel, todayLabel, yesterdayLabel) {
   if (!emp) return { ok: false, reason: 'Employee not found in master staff list.' };
   if (String(emp.status || 'Active').toLowerCase() === 'inactive') {
@@ -403,7 +401,6 @@ function validatePunch(emp, actionLabel, todayLabel, yesterdayLabel) {
 
   const baseAction = getBaseAction(actionLabel);
 
-  /* [R2] Daily Wager restriction */
   if (normalizePayType(emp.payType) === 'daily' && !CONFIG.DAILY_WAGER_ACTIONS.has(baseAction)) {
     return { ok: false, reason: 'Daily Wager staff: only Clock In and Clock Out are allowed.' };
   }
@@ -412,49 +409,33 @@ function validatePunch(emp, actionLabel, todayLabel, yesterdayLabel) {
 
   switch (baseAction) {
     case 'Clock In':
-      if (day.hasClockIn && !day.hasClockOut) {
-        return { ok: false, reason: 'Employee is already Clocked In.' };
-      }
-      if (day.hasClockIn && day.hasClockOut && !day.isOvernight) {
-        return { ok: false, reason: 'Clock In is allowed only once per day.' };
-      }
+      if (day.hasClockIn && !day.hasClockOut) return { ok: false, reason: 'Employee is already Clocked In.' };
+      if (day.hasClockIn && day.hasClockOut && !day.isOvernight) return { ok: false, reason: 'Clock In is allowed only once per day.' };
       return { ok: true };
-
     case 'Clock Out':
-      /* [R1] Clock In required first */
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
       if (day.hasClockOut) return { ok: false, reason: 'Employee has already Clocked Out.' };
       if (day.breakOpen) return { ok: false, reason: 'Complete Break Out before Clock Out.' };
-      /* [R7] Direct Clock Out IS ALLOWED while Gate Out is open */
       return { ok: true };
-
     case 'Break':
-      /* [R1] & [R3] Clock In required, cannot be Gate Out */
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required before starting a Break.' };
       if (day.hasClockOut) return { ok: false, reason: 'Cannot start a Break after Clock Out.' };
       if (day.gateOpen) return { ok: false, reason: 'Employee is currently Gate Out. Complete Gate In first.' };
       if (day.breakOpen) return { ok: false, reason: 'Break is already open. Complete Break Out first.' };
       return { ok: true };
-
     case 'Break Out':
-      /* [R1] & [R4] Break must be open first */
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
       if (!day.breakOpen) return { ok: false, reason: 'Break Out is only allowed when Break is open.' };
       return { ok: true };
-
     case 'Gate Out':
-      /* [R1] Clock In required */
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required before Gate Out.' };
       if (day.hasClockOut) return { ok: false, reason: 'Cannot mark Gate Out after Clock Out.' };
       if (day.gateOpen) return { ok: false, reason: 'Gate Out is already open. Complete Gate In first.' };
       return { ok: true };
-
     case 'Gate In':
-      /* [R1] & [R6] Gate Out must be open first */
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
       if (!day.gateOpen) return { ok: false, reason: 'Gate In is only allowed when Gate Out is open.' };
       return { ok: true };
-
     default:
       return { ok: false, reason: 'Invalid attendance action.' };
   }
@@ -540,9 +521,9 @@ async function fetchSheetData() {
   try {
     const todayIso = getTodayIso();
     const todayLabel = formatDateLabel(todayIso);
-    const todayApiDate = formatDateForApi(todayIso);
     const yesterdayLabel = formatDateLabel(getYesterdayIso());
-    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&date=${encodeURIComponent(todayApiDate)}&_=${Date.now()}`;
+    /* Fetch all ATTENDANCE rows (without strict server date filter) so format mismatches & overnight shifts always appear */
+    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&_=${Date.now()}`;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
@@ -576,10 +557,16 @@ async function fetchSheetData() {
 
 async function postToSheet(body) {
   if (!hasValidApiUrl()) return false;
+  const cloned = JSON.parse(JSON.stringify(body));
+  if (cloned && cloned.payload && cloned.payload.date) {
+    const normalized = normalizeDateKey(cloned.payload.date);
+    const m = normalized.match(/^(\d{2}) ([A-Za-z]{3}) (\d{4})$/);
+    if (m) cloned.payload.date = `${m[1]}-${m[2]}-${m[3]}`;
+  }
   const res = await fetch(CONFIG.APPS_SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(body)
+    body: JSON.stringify(cloned)
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json().catch(() => ({ ok: true }));
@@ -858,7 +845,6 @@ function renderAll(animate = false) {
     else el.textContent = val;
   });
 
-  /* Filter & sort Home employee table strictly by numeric ID */
   const q = (document.getElementById('empSearch')?.value || '').trim().toLowerCase();
   let filtered = enriched.filter(({ emp, day }) => {
     if (state.filter === 'salary') return emp.payType === 'salary';
@@ -905,7 +891,6 @@ function renderAll(animate = false) {
     `).join('')
     : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px;">No matching employees</td></tr>';
 
-  /* Render Daily Punches feed */
   const pq = (document.getElementById('punchSearch')?.value || '').trim().toLowerCase();
   const visiblePunches = todayPunches
     .filter(p => !pq ||
@@ -1089,7 +1074,6 @@ function initPullToRefresh() {
 }
 
 function bindEvents() {
-  /* Bottom navigation tabs */
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
@@ -1098,11 +1082,9 @@ function bindEvents() {
     });
   });
 
-  /* Home KPI filters */
   document.querySelectorAll('.kpi-simple').forEach(btn => btn.addEventListener('click', () => setFilter(btn.dataset.kpi)));
   document.querySelectorAll('[data-filter]').forEach(el => el.addEventListener('click', () => setFilter(el.dataset.filter)));
 
-  /* Search inputs */
   const bindSearch = (inpId, clrId) => {
     const inp = document.getElementById(inpId);
     const clr = document.getElementById(clrId);
@@ -1113,7 +1095,6 @@ function bindEvents() {
   bindSearch('empSearch', 'empSearchClear');
   bindSearch('punchSearch', 'punchSearchClear');
 
-  /* Gate Out sub-tabs (Factory Work / Personal Work) */
   document.querySelectorAll('.gate-sub-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.gate-sub-btn').forEach(b => b.classList.remove('active'));
@@ -1125,7 +1106,6 @@ function bindEvents() {
     });
   });
 
-  /* Action cards: Single tap toggles QR camera, Long press (450ms) opens manual dropdown */
   document.querySelectorAll('.act-card').forEach(card => {
     let pressTimer = null;
     let didLongPress = false;
@@ -1170,7 +1150,6 @@ function bindEvents() {
 
   document.getElementById('stopBtn')?.addEventListener('click', stopScanner);
 
-  /* Manual ID input & clear button */
   const manualId = document.getElementById('manualId');
   const manualClear = document.getElementById('manualClearBtn');
   if (manualId && manualClear) {
@@ -1209,7 +1188,6 @@ function bindEvents() {
   }
   document.getElementById('manualMarkBtn')?.addEventListener('click', submitManualEntry);
 
-  /* Delete punch modal */
   document.getElementById('feedTableBody')?.addEventListener('click', e => {
     const btn = e.target.closest('.feed-del');
     if (btn) openDeleteConfirm(btn.dataset.uid);
@@ -1218,7 +1196,6 @@ function bindEvents() {
   document.getElementById('confirmBackdrop')?.addEventListener('click', closeDeleteConfirm);
   document.getElementById('confirmDelete')?.addEventListener('click', confirmDeletePunch);
 
-  /* Header Cloud Sync & Theme toggle */
   document.getElementById('syncBtn')?.addEventListener('click', async () => {
     const btn = document.getElementById('syncBtn');
     btn.classList.add('spinning');
@@ -1234,7 +1211,6 @@ function bindEvents() {
     syncThemeIcon();
   });
 
-  /* Settings Drawer & App Size */
   const drawer = document.getElementById('drawer');
   document.getElementById('menuBtn')?.addEventListener('click', () => drawer.classList.add('open'));
   document.getElementById('drawerBg')?.addEventListener('click', () => drawer.classList.remove('open'));
@@ -1243,7 +1219,6 @@ function bindEvents() {
   document.getElementById('sizePlus')?.addEventListener('click', () => applyScale(state.uiScale + 0.05));
   document.getElementById('sizeReset')?.addEventListener('click', () => { applyScale(1.00); showToast('Reset to 100%'); });
 
-  /* Connectivity listeners */
   window.addEventListener('online', async () => {
     updateNetworkDot();
     await flushQueues();
@@ -1279,6 +1254,5 @@ function bindEvents() {
   await flushQueues();
   await fetchSheetData();
 
-  /* Periodically check for 09:00 AM auto-close cutoff */
   setInterval(enforceOvernightAutoClose, 60 * 1000);
 })();
