@@ -97,8 +97,6 @@ function formatDateForApi(isoDate) {
   if (!y || mi < 0 || mi > 11 || !d) return src;
   return `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}`;
 }
-  return s;
-}
 
 function formatTime24To12(hhmm) {
   if (!hhmm) return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
