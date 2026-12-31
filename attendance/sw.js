@@ -1,4 +1,9 @@
-const CACHE = 'trescon-qr-v6';
+/* =========================================================================
+   TRESCON ENTERPRISES — QR ATTENDANCE SERVICE WORKER
+   Handles offline caching for static assets and QR scanner library.
+   ========================================================================= */
+
+const CACHE = 'trescon-qr-v7';
 const ASSETS = [
   './mobile.html',
   './mobile.js',
@@ -35,6 +40,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   const url = new URL(e.request.url);
+  /* Never cache Google Apps Script API requests */
   if (url.hostname.includes('script.google.com')) return;
 
   const isStaticAsset =
