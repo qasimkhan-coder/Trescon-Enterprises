@@ -89,16 +89,14 @@ function formatDateLabel(isoDate) {
   return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
 }
 
-function normalizeDateKey(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return formatDateLabel(s);
-  const m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})$/);
-  if (m) {
-    const day = m[1].padStart(2, '0');
-    const mon = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-    return `${day} ${mon} ${m[3]}`;
-  }
+/* Format used strictly for Google Apps Script API queries (DD-MMM-YYYY) */
+function formatDateForApi(isoDate) {
+  const src = isoDate || getTodayIso();
+  const [y, m, d] = src.split('-');
+  const mi = parseInt(m, 10) - 1;
+  if (!y || mi < 0 || mi > 11 || !d) return src;
+  return `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}`;
+}
   return s;
 }
 
@@ -542,9 +540,11 @@ async function fetchSheetData() {
   state.isSyncing = true;
   updateNetworkDot();
   try {
-    const todayLabel = formatDateLabel(getTodayIso());
+    const todayIso = getTodayIso();
+    const todayLabel = formatDateLabel(todayIso);
+    const todayApiDate = formatDateForApi(todayIso);
     const yesterdayLabel = formatDateLabel(getYesterdayIso());
-    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&date=${encodeURIComponent(todayLabel)}&_=${Date.now()}`;
+    const url = `${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&date=${encodeURIComponent(todayApiDate)}&_=${Date.now()}`;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
