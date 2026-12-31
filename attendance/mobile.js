@@ -286,6 +286,7 @@ function getActiveShiftPunchesFor(empId, todayLabel, yesterdayLabel) {
 async function enforceOvernightAutoClose() {
   const now = new Date();
   if (now.getHours() < CONFIG.AUTO_CLOSE_HOUR) return;
+  if (state.isSyncing) return;
 
   const todayLabel = formatDateLabel(getTodayIso());
   const yesterdayLabel = formatDateLabel(getYesterdayIso());
@@ -293,14 +294,20 @@ async function enforceOvernightAutoClose() {
 
   for (const emp of state.staff) {
     const yestPunches = state.punches.filter(
-      p => p.id === emp.id && normalizeDateKey(p.date) === yesterdayLabel
+      p => normalizeEmpId(p.id) === normalizeEmpId(emp.id) && normalizeDateKey(p.date) === yesterdayLabel
     );
-    const hasIn = yestPunches.some(p => getBaseAction(p.action) === 'Clock In');
-    const hasOut = yestPunches.some(p => getBaseAction(p.action) === 'Clock Out');
+    const todayPunches = state.punches.filter(
+      p => normalizeEmpId(p.id) === normalizeEmpId(emp.id) && normalizeDateKey(p.date) === todayLabel
+    );
 
-    if (hasIn && !hasOut) {
+    const hasInYest = yestPunches.some(p => getBaseAction(p.action) === 'Clock In');
+    const hasOutYest = yestPunches.some(p => getBaseAction(p.action) === 'Clock Out');
+    const hasOutToday = todayPunches.some(p => getBaseAction(p.action) === 'Clock Out');
+
+    /* Only auto-close if yesterday has Clock In, NO Clock Out yesterday, and NO Clock Out today */
+    if (hasInYest && !hasOutYest && !hasOutToday) {
       const autoPunch = {
-        uid: `${emp.id}-autoclose-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        uid: `${emp.id}-autoclose-${todayLabel.replace(/\s+/g, '')}`,
         seq: Date.now() + autoClosedCount,
         id: emp.id,
         name: emp.name,
@@ -1023,54 +1030,25 @@ function setFilter(next) {
 }
 
 function initPullToRefresh() {
-  const wrap = document.querySelector('.pages-wrap');
-  const indicator = document.getElementById('ptrIndicator');
-  const spinner = document.getElementById('ptrSpinner');
-  const text = document.getElementById('ptrText');
-  if (!wrap || !indicator || !spinner || !text) return;
+  /* Disabled per user preference */
+}
 
-  let startY = 0, pulling = false, refreshing = false;
-  const threshold = 58;
-  const activePage = () => document.querySelector('.page.active');
-
-  wrap.addEventListener('touchstart', e => {
-    if (refreshing) return;
-    const p = activePage();
-    if (p && p.scrollTop <= 0) { startY = e.touches[0].clientY; pulling = true; }
-  }, { passive: true });
-
-  wrap.addEventListener('touchmove', e => {
-    if (!pulling || refreshing) return;
-    const diff = e.touches[0].clientY - startY;
-    if (diff > 0) {
-      const dist = Math.min(diff * 0.55, 76);
-      indicator.style.height = `${dist}px`;
-      indicator.classList.add('visible');
-      spinner.style.transform = `rotate(${dist * 4}deg)`;
-      text.textContent = dist >= threshold ? 'Release to sync' : 'Pull down to refresh';
+async function hardRefreshApp() {
+  showToast('Clearing cache & updating...');
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
     }
-  }, { passive: true });
-
-  wrap.addEventListener('touchend', async e => {
-    if (!pulling || refreshing) return;
-    pulling = false;
-    const dist = (e.changedTouches[0].clientY - startY) * 0.55;
-    if (dist >= threshold) {
-      refreshing = true;
-      indicator.style.height = '44px';
-      indicator.classList.add('refreshing');
-      text.textContent = 'Syncing...';
-      await flushQueues();
-      await fetchSheetData();
-      indicator.style.height = '0px';
-      indicator.classList.remove('visible', 'refreshing');
-      refreshing = false;
-      showToast('Synced with Google Sheets');
-    } else {
-      indicator.style.height = '0px';
-      indicator.classList.remove('visible');
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
     }
-  });
+  } catch (err) {
+    console.warn('Hard refresh cleanup warning:', err);
+  }
+  const baseUrl = window.location.href.split('?')[0].split('#')[0];
+  window.location.replace(`${baseUrl}?v=${Date.now()}`);
 }
 
 function bindEvents() {
@@ -1218,6 +1196,7 @@ function bindEvents() {
   document.getElementById('sizeMinus')?.addEventListener('click', () => applyScale(state.uiScale - 0.05));
   document.getElementById('sizePlus')?.addEventListener('click', () => applyScale(state.uiScale + 0.05));
   document.getElementById('sizeReset')?.addEventListener('click', () => { applyScale(1.00); showToast('Reset to 100%'); });
+  document.getElementById('hardRefreshBtn')?.addEventListener('click', hardRefreshApp);
 
   window.addEventListener('online', async () => {
     updateNetworkDot();
@@ -1236,7 +1215,7 @@ function bindEvents() {
       document.documentElement.classList.add('dark');
     }
     const savedScale = parseFloat(localStorage.getItem(CONFIG.STORAGE_KEYS.SCALE) || '1');
-    if (!Number.isNaN(savedScale)) state.uiScale = savedScale;
+    state.uiScale = (!Number.isNaN(savedScale) && savedScale >= 0.85 && savedScale <= 1.25) ? savedScale : 1.00;
   } catch (_) {}
 
   applyScale(state.uiScale);
@@ -1244,7 +1223,6 @@ function bindEvents() {
   loadCache();
   updateNetworkDot();
   bindEvents();
-  initPullToRefresh();
   renderAll(true);
 
   if ('serviceWorker' in navigator) {
