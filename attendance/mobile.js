@@ -1,8 +1,4 @@
 'use strict';
-
-/* =========================================================================
-   1. CONFIGURATION & GOOGLE APPS SCRIPT API ENDPOINT
-   ========================================================================= */
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec',
   STORAGE_KEYS: {
