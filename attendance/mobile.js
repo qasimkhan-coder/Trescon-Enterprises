@@ -1,4 +1,8 @@
 'use strict';
+
+/* =========================================================================
+   1. CONFIGURATION & GOOGLE APPS SCRIPT API ENDPOINT
+   ========================================================================= */
 const CONFIG = {
   APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbwELLG1gopu3ZXIYP8itYye93ABj-kYTmqimbug9q9Ij3Q_REGaYHpegTvXLay6oZEKdg/exec',
   STORAGE_KEYS: {
@@ -11,7 +15,7 @@ const CONFIG = {
   },
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
-  SCAN_COOLDOWN_MS: 2000, // Same QR cooldown: 2 seconds
+  SCAN_COOLDOWN_MS: 2000,  // 2000ms debounce, reset whenever camera closes/reopens
   AUTO_CLOSE_HOUR: 9,      // Auto close overnight shifts at 09:00 AM
   AUTO_CLOSE_TIME_LABEL: '09:00 AM'
 };
@@ -95,15 +99,6 @@ function syncManualDateDisplay() {
   const mi = parseInt(m, 10) - 1;
   disp.textContent = (y && mi >= 0 && mi <= 11 && d) ? `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}` : iso;
 }
-
-function normalizeDateKey(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(s)) {
-    const [y, m, d] = s.split(/[-/]/);
-    const mi = parseInt(m, 10) - 1;
-    if (mi >= 0 && mi < 12) return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
-  }
   const m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})$/);
   if (m) return `${m[1].padStart(2, '0')} ${m[2][0].toUpperCase() + m[2].slice(1).toLowerCase()} ${m[3]}`;
   const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
@@ -756,7 +751,7 @@ async function startScanner(actionLabel) {
         const normId = normalizeEmpId(decodedText);
         const now = Date.now();
         if (state.lastScan.id === normId && now - state.lastScan.at < CONFIG.SCAN_COOLDOWN_MS) return;
-        state.lastScan = { id: '', at: 0 };
+        state.lastScan = { id: normId, at: now };
         playBeep('scan');
         markPunch(normId, { action: actionLabel, notes: 'QR Scan' });
       },
@@ -924,8 +919,8 @@ function bindEvents() {
     });
   }
   document.getElementById('manualMarkBtn')?.addEventListener('click', submitManualEntry);
-
-  // Swipe between QR Scanner & Manual Entry
+  document.getElementById('manualDate')?.addEventListener('change', syncManualDateDisplay);
+  document.getElementById('manualDate')?.addEventListener('input', syncManualDateDisplay);
   const pageAtt = document.getElementById('pageAttendance');
   const viewport = document.getElementById('modeViewport');
   const track = document.getElementById('modeTrack');
@@ -1002,6 +997,7 @@ function bindEvents() {
   applyScale(state.uiScale);
   syncThemeIcon();
   updateGateOutSubState();
+  syncManualDateDisplay();
   loadCache();
   updateNetworkDot();
   bindEvents();
@@ -1010,5 +1006,4 @@ function bindEvents() {
   await flushQueues();
   await fetchSheetData();
   setInterval(enforceOvernightAutoClose, 60 * 1000);
-  syncManualDateDisplay();
 })();
