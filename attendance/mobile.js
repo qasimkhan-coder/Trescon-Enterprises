@@ -99,6 +99,15 @@ function syncManualDateDisplay() {
   const mi = parseInt(m, 10) - 1;
   disp.textContent = (y && mi >= 0 && mi <= 11 && d) ? `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}` : iso;
 }
+
+function normalizeDateKey(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(s)) {
+    const [y, m, d] = s.split(/[-/]/);
+    const mi = parseInt(m, 10) - 1;
+    if (mi >= 0 && mi < 12) return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
+  }
   const m = s.match(/^(\d{1,2})[-/ ]([A-Za-z]{3})[-/ ](\d{4})$/);
   if (m) return `${m[1].padStart(2, '0')} ${m[2][0].toUpperCase() + m[2].slice(1).toLowerCase()} ${m[3]}`;
   const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
