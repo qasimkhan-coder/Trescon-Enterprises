@@ -39,7 +39,7 @@ const state = {
   deleteQueue: [],
   filter: 'all',
   selectedAction: 'Clock In',
-  gateOutReason: 'Factory Work',
+  gateOutReason: '',
   html5Qr: null,
   isScanning: false,
   isSyncing: false,
@@ -506,126 +506,13 @@ async function markPunch(rawInput, opts = {}) {
     return;
   }
 
-  const todayLabel = formatDateLabel(getTodayIso());
-  const yesterdayLabel = formatDateLabel(getYesterdayIso());
-  const chosenAction = opts.action || (state.selectedAction === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : state.selectedAction);
-  const time = opts.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const punchDate = opts.date ? normalizeDateKey(opts.date) : todayLabel;
-  const uniqueIds = [...new Set(ids.map(normalizeEmpId))];
-
-  let markedCount = 0;
-  let lastName = '';
-  let lastError = '';
-
-  for (const id of uniqueIds) {
-    const emp = state.staff.find(e => e.id === id);
-    const check = validatePunch(emp, chosenAction, todayLabel, yesterdayLabel);
-    if (!check.ok) { lastError = `${id}: ${check.reason}`; continue; }
-
-    const base = getBaseAction(chosenAction);
-    const status = base === 'Clock Out' ? 'out' : base === 'Gate Out' ? 'gateout' : base === 'Gate In' ? 'gatein' : base === 'Break' ? 'break' : base === 'Break Out' ? 'return' : 'working';
-    const punch = {
-      uid: `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      seq: Date.now() + markedCount,
-      id, name: emp.name, dept: emp.dept, action: chosenAction, status,
-      date: punchDate, time, mode: navigator.onLine ? 'Online' : 'Offline',
-      notes: opts.notes || '', pending: !navigator.onLine
-    };
-
-    state.punches.unshift(punch);
-    if (!navigator.onLine) state.queue.push(punch);
-    markedCount++; lastName = emp.name;
-
-    if (navigator.onLine && hasValidApiUrl()) {
-      postToSheet({ action: 'punch', payload: punch }).catch(() => {
-        punch.pending = true; state.queue.push(punch); saveCache(); updateNetworkDot();
-      });
-    }
-  }
-
-  if (!markedCount) {
+  if (!opts.action && state.selectedAction === 'Gate Out' && !state.gateOutReason) {
     playBeep('error');
-    showScanBanner(lastError || 'Employee not found.', '', true);
-    showToast(lastError || 'Employee not found.');
+    showScanBanner('Please select Factory Work or Personal Work first.', '', true);
+    showToast('Select Gate Out reason first');
     return;
   }
 
-  const manualInput = document.getElementById('manualId');
-  if (manualInput) manualInput.value = '';
-  document.getElementById('manualClearBtn')?.classList.remove('show');
-  updateEmpPreview('');
-  saveCache(); renderAll(false); updateNetworkDot();
-  playBeep('success');
-  showScanBanner(markedCount === 1 ? `${lastName} — ${chosenAction}` : `${markedCount} employees — ${chosenAction}`, time, false);
-  if (lastError) showToast(`Skipped: ${lastError}`);
-}
-
-function openDeleteConfirm(uid) {
-  const entry = state.punches.find(p => p.uid === uid);
-  if (!entry) return;
-  state.pendingDeleteUid = uid;
-  document.getElementById('confirmMsg').textContent = `Delete ${entry.action} punch for ${entry.name} (${entry.id}) at ${entry.time}?`;
-  document.getElementById('confirmModal')?.classList.add('open');
-}
-
-function closeDeleteConfirm() {
-  state.pendingDeleteUid = null;
-  document.getElementById('confirmModal')?.classList.remove('open');
-}
-
-async function confirmDeletePunch() {
-  const uid = state.pendingDeleteUid;
-  closeDeleteConfirm();
-  if (!uid) return;
-  const idx = state.punches.findIndex(p => p.uid === uid);
-  if (idx === -1) return;
-  const [removed] = state.punches.splice(idx, 1);
-  const wasQueued = state.queue.some(q => q.uid === uid);
-  state.queue = state.queue.filter(q => q.uid !== uid);
-  if (!wasQueued) state.deleteQueue.push({ id: removed.id, date: removed.date, action: removed.action, time: removed.time });
-  saveCache(); renderAll(false); updateNetworkDot();
-  showToast(`Deleted ${removed.id} (${removed.action})`);
-  if (!wasQueued && navigator.onLine && hasValidApiUrl()) {
-    try {
-      if (await postToSheet({ action: 'deletePunch', payload: removed })) {
-        state.deleteQueue = state.deleteQueue.filter(d => !isSamePunchRecord(d, removed));
-        saveCache(); updateNetworkDot();
-      }
-    } catch (_) { showToast('Delete queued for cloud sync.'); }
-  }
-}
-
-/* =========================================================================
-   7. UI RENDERING (KPIs, EMPLOYEE TABLE, HISTORY FEED & LIVE PREVIEW)
-   ========================================================================= */
-const FILTER_TITLES = {
-  'all': 'All Employees', 'salary': 'Salary Staff', 'daily': 'Daily Wager',
-  'working:all': 'Clock In (All)', 'working:salary': 'Clock In — Salary', 'working:daily': 'Clock In — Daily Wager',
-  'out:all': 'Clock Out (All)', 'out:salary': 'Clock Out — Salary', 'out:daily': 'Clock Out — Daily Wager',
-  'absent:all': 'Absent (All)', 'absent:salary': 'Absent — Salary', 'absent:daily': 'Absent — Daily Wager',
-  'break:all': 'Lunch Break (All)', 'break:on': 'On Break', 'break:ret': 'Break Returned'
-};
-
-function getActionBadgeClass(action) {
-  const b = getBaseAction(action);
-  if (b === 'Clock In') return 'working';
-  if (b === 'Clock Out') return 'out';
-  if (b === 'Break') return 'break';
-  if (b === 'Break Out') return 'return';
-  if (b === 'Gate Out') return 'gateout';
-  if (b === 'Gate In') return 'gatein';
-  return 'absent';
-}
-
-function renderActionCell(action) {
-  const cls = getActionBadgeClass(action);
-  const m = String(action || '').match(/^Gate Out\s*\((.+)\)$/i);
-  return m
-    ? `<span class="badge ${cls}"><span class="badge-dot"></span>Gate Out</span><div class="gate-reason-sub">${esc(m[1].trim())}</div>`
-    : `<span class="badge ${cls}"><span class="badge-dot"></span>${esc(action)}</span>`;
-}
-
-function renderAll(animate = false) {
   const todayLabel = formatDateLabel(getTodayIso());
   const yesterdayLabel = formatDateLabel(getYesterdayIso());
   document.getElementById('todayDatePill').textContent = todayLabel;
@@ -834,7 +721,10 @@ function updateGateOutSubState() {
   const isGateOut = state.selectedAction === 'Gate Out';
   gateSub.classList.toggle('open', isGateOut);
   gateSub.setAttribute('aria-disabled', isGateOut ? 'false' : 'true');
-  gateSub.querySelectorAll('.gate-sub-btn').forEach(btn => { btn.disabled = !isGateOut; });
+  gateSub.querySelectorAll('.gate-sub-btn').forEach(btn => {
+    btn.disabled = !isGateOut;
+    btn.classList.toggle('active', isGateOut && btn.dataset.reason === state.gateOutReason);
+  });
 }
 
 function syncThemeIcon() {
@@ -894,10 +784,11 @@ function bindEvents() {
       document.querySelectorAll('.gate-sub-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.gateOutReason = btn.dataset.reason;
-      if (state.isScanning && state.selectedAction === 'Gate Out') {
-        const statusText = document.getElementById('statusText') || document.getElementById('camText');
-        if (statusText) statusText.textContent = `Scanning: Gate Out (${state.gateOutReason})`;
-      }
+      const label = `Gate Out (${state.gateOutReason})`;
+      const sel = document.getElementById('manualActionSelect');
+      if (sel && Array.from(sel.options).some(o => o.value === label)) sel.value = label;
+      if (document.getElementById('paneManual')?.classList.contains('active')) return;
+      startScanner(label);
     });
   });
 
@@ -912,9 +803,12 @@ function bindEvents() {
       playBeep('tap');
       const alreadySame = state.isScanning && state.selectedAction === action;
       state.selectedAction = action;
+      if (action === 'Gate Out' && !alreadySame) {
+        state.gateOutReason = '';
+      }
       document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
       updateGateOutSubState();
-      const label = action === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : action;
+      const label = action === 'Gate Out' ? (state.gateOutReason ? `Gate Out (${state.gateOutReason})` : 'Gate Out') : action;
 
       if (isDoubleTap) {
         setEntryMode('manual');
@@ -930,6 +824,11 @@ function bindEvents() {
         return;
       }
       if (alreadySame) { stopScanner(); showToast('Scanner closed'); }
+      else if (action === 'Gate Out' && !state.gateOutReason) {
+        stopScanner();
+        document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
+        showToast('Select Factory Work or Personal Work');
+      }
       else startScanner(label);
     });
   });
