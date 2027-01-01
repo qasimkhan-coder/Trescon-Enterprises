@@ -11,7 +11,7 @@ const CONFIG = {
   },
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
-  SCAN_COOLDOWN_MS: 60000, // Same QR cooldown: 60 seconds
+  SCAN_COOLDOWN_MS: 2000, // Same QR cooldown: 60 seconds
   AUTO_CLOSE_HOUR: 9,      // Auto close overnight shifts at 09:00 AM
   AUTO_CLOSE_TIME_LABEL: '09:00 AM'
 };
@@ -721,6 +721,7 @@ function updateEmpPreview(rawId) {
    ========================================================================= */
 async function stopScanner() {
   state.isScanning = false;
+  state.lastScan = { id: '', at: 0 }; // Reset cooldown whenever camera closes
   if (state.html5Qr) {
     try { if (state.html5Qr.isScanning) await state.html5Qr.stop(); state.html5Qr.clear(); } catch (_) {}
     state.html5Qr = null;
