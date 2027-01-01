@@ -733,7 +733,7 @@ async function startScanner(actionLabel) {
   if (typeof Html5Qrcode === 'undefined') { showScanBanner('Scanner library unavailable offline. Use manual ID.', '', true); return; }
   document.getElementById('cameraBox')?.classList.add('open');
   document.getElementById('camText').textContent = `Scanning: ${actionLabel}`;
-  playBeep('open');
+  
   try {
     state.html5Qr = new Html5Qrcode('qr-reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
     state.isScanning = true;
