@@ -1,6 +1,6 @@
 'use strict';
 
-/*  =========================================================================
+/* =========================================================================
    1. CONFIGURATION & GOOGLE APPS SCRIPT API ENDPOINT
    ========================================================================= */
 const CONFIG = {
@@ -18,6 +18,15 @@ const CONFIG = {
   SCAN_COOLDOWN_MS: 2000,  // 2000ms debounce, reset whenever camera closes/reopens
   AUTO_CLOSE_HOUR: 9,      // Auto close overnight shifts at 09:00 AM
   AUTO_CLOSE_TIME_LABEL: '09:00 AM'
+};
+
+const ACTION_COLORS = {
+  'Clock In': '#16a34a',
+  'Clock Out': '#2563eb',
+  'Break': '#d97706',
+  'Break Out': '#7c3aed',
+  'Gate Out': '#e11d48',
+  'Gate In': '#0d9488'
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -731,8 +740,29 @@ function updateEmpPreview(rawId) {
 }
 
 /* =========================================================================
-   8. QR CAMERA SCANNER (60s Same-QR Cooldown)
+   8. QR CAMERA SCANNER (Always-Visible Standby Mode + 2s Cooldown)
    ========================================================================= */
+function setScannerStandbyUI(isLive, label = '', actionKey = '') {
+  const scannerCard = document.getElementById('scannerCard') || document.getElementById('cameraBox');
+  const statusText = document.getElementById('statusText') || document.getElementById('camText');
+  if (scannerCard) {
+    scannerCard.classList.toggle('is-live', isLive);
+    scannerCard.classList.toggle('open', isLive);
+    if (isLive) {
+      const base = getBaseAction(actionKey || label);
+      scannerCard.style.setProperty('--active-color', ACTION_COLORS[base] || '#16a34a');
+    } else {
+      scannerCard.style.setProperty('--active-color', '#16a34a');
+    }
+  }
+  if (statusText) {
+    statusText.textContent = isLive ? `Scanning: ${label}` : 'Camera Ready (Standby)';
+  }
+  if (!isLive) {
+    document.querySelectorAll('.act-card').forEach(c => c.classList.remove('active'));
+  }
+}
+
 async function stopScanner() {
   state.isScanning = false;
   state.lastScan = { id: '', at: 0 }; // Reset cooldown whenever camera closes
@@ -740,14 +770,13 @@ async function stopScanner() {
     try { if (state.html5Qr.isScanning) await state.html5Qr.stop(); state.html5Qr.clear(); } catch (_) {}
     state.html5Qr = null;
   }
-  document.getElementById('cameraBox')?.classList.remove('open');
+  setScannerStandbyUI(false);
 }
 
 async function startScanner(actionLabel) {
   await stopScanner();
   if (typeof Html5Qrcode === 'undefined') { showScanBanner('Scanner library unavailable offline. Use manual ID.', '', true); return; }
-  document.getElementById('cameraBox')?.classList.add('open');
-  document.getElementById('camText').textContent = `Scanning: ${actionLabel}`;
+  setScannerStandbyUI(true, actionLabel, state.selectedAction);
   
   try {
     state.html5Qr = new Html5Qrcode('qr-reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
@@ -865,7 +894,8 @@ function bindEvents() {
       btn.classList.add('active');
       state.gateOutReason = btn.dataset.reason;
       if (state.isScanning && state.selectedAction === 'Gate Out') {
-        document.getElementById('camText').textContent = `Scanning: Gate Out (${state.gateOutReason})`;
+        const statusText = document.getElementById('statusText') || document.getElementById('camText');
+        if (statusText) statusText.textContent = `Scanning: Gate Out (${state.gateOutReason})`;
       }
     });
   });
@@ -904,6 +934,7 @@ function bindEvents() {
   });
 
   document.getElementById('stopBtn')?.addEventListener('click', stopScanner);
+  document.getElementById('closeBtn')?.addEventListener('click', stopScanner);
 
   // Manual Input & Live Employee Preview
   const manualId = document.getElementById('manualId');
@@ -1007,6 +1038,7 @@ function bindEvents() {
   syncThemeIcon();
   updateGateOutSubState();
   syncManualDateDisplay();
+  setScannerStandbyUI(false);
   loadCache();
   updateNetworkDot();
   bindEvents();
