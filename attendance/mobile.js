@@ -86,6 +86,16 @@ function formatDateLabel(isoDate) {
   return `${String(d).padStart(2, '0')} ${MONTHS[mi]} ${y}`;
 }
 
+function syncManualDateDisplay() {
+  const dInp = document.getElementById('manualDate');
+  const disp = document.getElementById('manualDateDisplay');
+  if (!dInp || !disp) return;
+  const iso = dInp.value || getTodayIso();
+  const [y, m, d] = iso.split('-');
+  const mi = parseInt(m, 10) - 1;
+  disp.textContent = (y && mi >= 0 && mi <= 11 && d) ? `${String(d).padStart(2, '0')}-${MONTHS[mi]}-${y}` : iso;
+}
+
 function normalizeDateKey(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -780,6 +790,7 @@ function setEntryMode(mode) {
     const dInp = document.getElementById('manualDate'), tInp = document.getElementById('manualTime');
     if (dInp && !dInp.value) dInp.value = getTodayIso();
     if (tInp && !tInp.value) tInp.value = getNowTime24();
+    syncManualDateDisplay();
   }
 }
 
@@ -839,6 +850,9 @@ function bindEvents() {
   };
   bindSearch('empSearch', 'empSearchClear');
   bindSearch('punchSearch', 'punchSearchClear');
+
+  document.getElementById('manualDate')?.addEventListener('change', syncManualDateDisplay);
+  document.getElementById('manualDate')?.addEventListener('input', syncManualDateDisplay);
 
   document.querySelectorAll('.gate-sub-btn').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -996,4 +1010,5 @@ function bindEvents() {
   await flushQueues();
   await fetchSheetData();
   setInterval(enforceOvernightAutoClose, 60 * 1000);
+  syncManualDateDisplay();
 })();
