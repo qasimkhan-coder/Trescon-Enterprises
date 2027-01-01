@@ -61,18 +61,19 @@ body {
    2. APP SHELL & HEADER BAR
    ========================================================================= */
 .app-shell {
-  width: 100%;
-  max-width: 480px;
-  height: 100vh;
-  height: 100dvh;
-  margin: 0 auto;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
-  border-right: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+position: fixed;
+inset: 0;
+width: 100%;
+max-width: 480px;
+height: 100%;
+margin: 0 auto;
+background: var(--surface);
+border-left: 1px solid var(--line);
+border-right: 1px solid var(--line);
+box-shadow: var(--shadow);
+display: flex;
+flex-direction: column;
+overflow: hidden;
 }
 @media (max-width: 480px) {
   .app-shell { max-width: 100%; border-left: none; border-right: none; box-shadow: none; }
@@ -223,7 +224,7 @@ body {
    4. PANELS, SEARCH & DATA TABLES
    ========================================================================= */
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; flex-shrink: 0; }
-.panel-grow { flex: 1; min-height: 220px; display: flex; flex-direction: column; overflow: hidden; }
+.panel-grow { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-shrink: 0; }
 .panel-head h2 { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-pill { font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--line); font-variant-numeric: tabular-nums; flex-shrink: 0; }
