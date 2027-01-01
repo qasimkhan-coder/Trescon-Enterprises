@@ -746,7 +746,7 @@ async function startScanner(actionLabel) {
         const normId = normalizeEmpId(decodedText);
         const now = Date.now();
         if (state.lastScan.id === normId && now - state.lastScan.at < CONFIG.SCAN_COOLDOWN_MS) return;
-        state.lastScan = { id: normId, at: now };
+        state.lastScan = { id: '', at: 0 };
         playBeep('scan');
         markPunch(normId, { action: actionLabel, notes: 'QR Scan' });
       },
