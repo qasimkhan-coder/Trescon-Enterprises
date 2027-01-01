@@ -776,6 +776,7 @@ async function stopScanner() {
 async function startScanner(actionLabel) {
   await stopScanner();
   if (typeof Html5Qrcode === 'undefined') { showScanBanner('Scanner library unavailable offline. Use manual ID.', '', true); return; }
+  document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c.dataset.action === state.selectedAction));
   setScannerStandbyUI(true, actionLabel, state.selectedAction);
   
   try {
