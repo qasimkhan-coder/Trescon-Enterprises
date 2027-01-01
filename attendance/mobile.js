@@ -11,7 +11,7 @@ const CONFIG = {
   },
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
-  SCAN_COOLDOWN_MS: 2000, // Same QR cooldown: 60 seconds
+  SCAN_COOLDOWN_MS: 2000, // Same QR cooldown: 2 seconds
   AUTO_CLOSE_HOUR: 9,      // Auto close overnight shifts at 09:00 AM
   AUTO_CLOSE_TIME_LABEL: '09:00 AM'
 };
