@@ -12,7 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* =========================================================================
-   1. THEME VARIABLES & BASE RESET (Light Mode & Soft Neutral Dark Mode)
+1. THEME VARIABLES & BASE RESET (Light Mode & Soft Neutral Dark Mode)
    ========================================================================= */
 :root {
   --bg: #f1f5f9;
@@ -58,22 +58,22 @@ body {
 }
 
 /* =========================================================================
-   2. APP SHELL & HEADER BAR
+2. APP SHELL & HEADER BAR
    ========================================================================= */
 .app-shell {
-position: fixed;
-inset: 0;
-width: 100%;
-max-width: 480px;
-height: 100%;
-margin: 0 auto;
-background: var(--surface);
-border-left: 1px solid var(--line);
-border-right: 1px solid var(--line);
-box-shadow: var(--shadow);
-display: flex;
-flex-direction: column;
-overflow: hidden;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: 480px;
+  height: 100%;
+  margin: 0 auto;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 @media (max-width: 480px) {
   .app-shell { max-width: 100%; border-left: none; border-right: none; box-shadow: none; }
@@ -129,7 +129,7 @@ overflow: hidden;
 .icon-btn.spinning svg { animation: ptrSpin 0.7s linear infinite; }
 
 /* =========================================================================
-   3. PAGES & HOME KPI CARDS
+3. PAGES & HOME KPI CARDS
    ========================================================================= */
 .pages-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .page {
@@ -221,7 +221,7 @@ overflow: hidden;
 :root.dark .break-seg-btn.ret strong { color: #c4b5fd; }
 
 /* =========================================================================
-   4. PANELS, SEARCH & DATA TABLES
+4. PANELS, SEARCH & DATA TABLES
    ========================================================================= */
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; flex-shrink: 0; }
 .panel-grow { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
@@ -293,7 +293,7 @@ overflow: hidden;
 .queued-tag { font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: #e0e7ff; color: #4338ca; margin-left: 4px; }
 
 /* =========================================================================
-   5. ATTENDANCE PAGE: MODE SWITCHER, SWIPE, SCANNER, MANUAL ENTRY & CARDS
+5. ATTENDANCE PAGE: MODE SWITCHER, SWIPE, SCANNER, MANUAL ENTRY & CARDS
    ========================================================================= */
 .action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .act-card {
@@ -431,7 +431,7 @@ overflow: hidden;
 .feed-del:active { background: transparent; color: var(--ink); }
 
 /* =========================================================================
-   6. SETTINGS DRAWER, BOTTOM DOCK, TOAST & CONFIRM MODAL
+6. SETTINGS DRAWER, BOTTOM DOCK, TOAST & CONFIRM MODAL
    ========================================================================= */
 .drawer-overlay { position: fixed; inset: 0; z-index: 420; display: none; }
 .drawer-overlay.open { display: block; }
