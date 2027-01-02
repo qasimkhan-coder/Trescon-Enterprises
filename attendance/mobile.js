@@ -33,7 +33,7 @@ const state = {
   deleteQueue: [],
   filter: 'all',
   selectedAction: 'Clock In',
-  gateOutReason: 'Factory Work',
+  gateOutReason: '',
   html5Qr: null,
   isScanning: false,
   isSyncing: false,
@@ -597,6 +597,12 @@ async function markPunch(rawInput, opts = {}) {
   const rawAction = opts.action || (state.selectedAction === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : state.selectedAction);
   const baseAction = getBaseAction(rawAction); // Column F: always plain "Gate Out"
   const gateReason = baseAction === 'Gate Out' ? (normalizeGateReason(rawAction) || state.gateOutReason) : '';
+  if (baseAction === 'Gate Out' && !gateReason) {
+    playBeep('error');
+    showScanBanner('Please select Factory Work or Personal Work first.', '', true);
+    showToast('Select Gate Out reason first');
+    return;
+  }
   // Match Column H dropdown values exactly: "Personal" or "Factory Work"
   const exitReasonVal = gateReason === 'Personal Work' ? 'Personal' : gateReason === 'Factory Work' ? 'Factory Work' : '-';
   const sourceLabel = opts.source || 'Manual Entry';
@@ -852,6 +858,18 @@ const ACTION_COLORS = {
   'Gate Out': '#e11d48',
   'Gate In': '#0d9488'
 };
+function setScannerStandbyUI(isLive, actionLabel = '') {
+  const card = document.getElementById('scannerCard');
+  const txt = document.getElementById('camText');
+  const base = getBaseAction(actionLabel || state.selectedAction);
+  if (card) {
+    card.classList.toggle('is-live', Boolean(isLive));
+    card.style.setProperty('--active-color', isLive ? (ACTION_COLORS[base] || '#16a34a') : '#16a34a');
+  }
+  if (txt) {
+    txt.textContent = isLive ? `Scanning: ${actionLabel}` : 'Camera Ready (Standby)';
+  }
+}
 
 async function stopScanner() {
   state.isScanning = false;
@@ -860,25 +878,16 @@ async function stopScanner() {
     try { if (state.html5Qr.isScanning) await state.html5Qr.stop(); state.html5Qr.clear(); } catch (_) {}
     state.html5Qr = null;
   }
-  const card = document.getElementById('scannerCard');
-  if (card) {
-    card.classList.remove('is-live');
-    card.style.setProperty('--active-color', '#16a34a');
-  }
-  const txt = document.getElementById('camText');
-  if (txt) txt.textContent = 'Camera Ready (Standby)';
+  setScannerStandbyUI(false);
 }
 
 async function startScanner(actionLabel) {
   await stopScanner();
   if (typeof Html5Qrcode === 'undefined') { showScanBanner('Scanner library unavailable offline. Use manual ID.', '', true); return; }
-  const card = document.getElementById('scannerCard');
   const base = getBaseAction(actionLabel);
-  if (card) {
-    card.style.setProperty('--active-color', ACTION_COLORS[base] || '#16a34a');
-    card.classList.add('is-live');
-  }
-  document.getElementById('camText').textContent = `Scanning: ${actionLabel}`;
+  // Keep selected action card outline active
+  document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c.dataset.action === base));
+  setScannerStandbyUI(true, actionLabel);
 
   try {
     state.html5Qr = new Html5Qrcode('qr-reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
@@ -1049,11 +1058,13 @@ function bindEvents() {
         return;
       }
       if (alreadySame) { stopScanner(); showToast('Scanner closed'); }
-      else startScanner(label);
+      else if (action === 'Gate Out' && !state.gateOutReason) {
+        stopScanner();
+        showScanBanner('Select Factory Work or Personal Work first.', '', true);
+        showToast('Select Gate Out reason first');
+      } else startScanner(label);
     });
   });
-
-  document.getElementById('stopBtn')?.addEventListener('click', stopScanner);
 
   // Manual Input & Live Employee Preview
   const manualId = document.getElementById('manualId');
