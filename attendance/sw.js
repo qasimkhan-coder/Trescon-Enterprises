@@ -3,7 +3,7 @@
    Handles offline caching for static assets and QR scanner library.
    ========================================================================= */
 
-const CACHE = 'trescon-qr-v12';
+const CACHE = 'trescon-qr-v13';
 const ASSETS = [
   './mobile.html',
   './mobile.js',
