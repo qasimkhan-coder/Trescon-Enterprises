@@ -287,6 +287,8 @@ function getTodayPunchesFor(empId, todayLabel) {
 }
 
 function getGateOutReasonFromPunch(p) {
+  const fromExit = normalizeGateReason(p.exitReason || '');
+  if (fromExit) return fromExit;
   const fromNotes = normalizeGateReason(p.notes || '');
   if (fromNotes) return fromNotes;
   return normalizeGateReason(p.action || '');
@@ -387,7 +389,11 @@ function computeEmpDayState(emp, todayLabel) {
     lastAction = base;
     lastTime = p.time || '--';
     lastNotes = p.notes || '';
-    if (base === 'Clock In') { hasClockIn = true; status = 'working'; }
+    if (base === 'Clock In') {
+      hasClockIn = true;
+      hasClockOut = false; // If employee clocks in again after an auto/previous Clock Out, they are actively working
+      status = 'working';
+    }
     else if (base === 'Clock Out') { hasClockOut = true; breakOpen = false; gateOpen = false; status = 'out'; }
     else if (base === 'Break') { breakOpen = true; hasBreakToday = true; breakState = 'on'; status = 'break'; }
     else if (base === 'Break Out') { breakOpen = false; breakState = 'ret'; status = gateOpen ? 'gateout' : 'break'; }
@@ -471,6 +477,7 @@ function normalizePunchRow(row, idx = 0) {
   const status = base === 'Clock Out' ? 'out' : base === 'Gate Out' ? 'gateout' : base === 'Gate In' ? 'gatein' : base === 'Break' ? 'break' : base === 'Break Out' ? 'return' : 'working';
   const date = normalizeDateKey(row.date || row['Date'] || formatDateLabel(getTodayIso()));
   const time = String(row.time || row['Timestamp'] || '').trim();
+  const exitReason = String(row.exitReason || row['Exit Reason'] || '').trim();
   const notes = String(row.notes || row['Notes / Remarks'] || '').trim();
   return {
     uid: row.uid || `${id}|${date}|${base}|${time}|${idx}`,
@@ -478,9 +485,10 @@ function normalizePunchRow(row, idx = 0) {
     id, name: String(row.name || row['Employee Name'] || id).trim(),
     dept: String(row.dept || row['Department / Section'] || 'General').trim(),
     action: base, // Column F is always plain "Gate Out"
+    exitReason,   // Column H: "Personal" | "Factory Work" | "-"
     status, date, time,
     mode: String(row.mode || row['Device / Mode'] || 'Online').trim(),
-    notes,
+    notes,        // Column N: always plain "QR Scan" or "Manual Entry"
     pending: Boolean(row.pending)
   };
 }
@@ -506,6 +514,21 @@ async function fetchSheetData() {
     if (data.settings) {
       if (data.settings.clockInTime) CONFIG.SHIFT.CLOCK_IN_HHMM = data.settings.clockInTime;
       if (data.settings.clockOutTime) CONFIG.SHIFT.CLOCK_OUT_HHMM = data.settings.clockOutTime;
+    }
+
+    // Read date-wise TIMING sheet rows if provided by Apps Script
+    if (Array.isArray(data.timing)) {
+      const todayTiming = data.timing.find(r => normalizeDateKey(r.date || r.DATE) === todayLabel);
+      if (todayTiming) {
+        const to24 = (str) => {
+          const mins = parseTimeToMinutes(str);
+          return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+        };
+        if (todayTiming.clockIn) CONFIG.SHIFT.CLOCK_IN_HHMM = to24(todayTiming.clockIn);
+        if (todayTiming.break) CONFIG.SHIFT.BREAK_HHMM = to24(todayTiming.break);
+        if (todayTiming.breakOut) CONFIG.SHIFT.BREAK_OUT_HHMM = to24(todayTiming.breakOut);
+        if (todayTiming.clockOut) CONFIG.SHIFT.CLOCK_OUT_HHMM = to24(todayTiming.clockOut);
+      }
     }
 
     if (Array.isArray(data.employees)) state.staff = data.employees.map(normalizeStaffRow).filter(e => e.id);
@@ -574,9 +597,11 @@ async function markPunch(rawInput, opts = {}) {
   const rawAction = opts.action || (state.selectedAction === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : state.selectedAction);
   const baseAction = getBaseAction(rawAction); // Column F: always plain "Gate Out"
   const gateReason = baseAction === 'Gate Out' ? (normalizeGateReason(rawAction) || state.gateOutReason) : '';
+  // Match Column H dropdown values exactly: "Personal" or "Factory Work"
+  const exitReasonVal = gateReason === 'Personal Work' ? 'Personal' : gateReason === 'Factory Work' ? 'Factory Work' : '-';
   const sourceLabel = opts.source || 'Manual Entry';
-  // Column N: e.g. "QR Scan (Factory Work)" or "Manual Entry (Personal Work)"
-  const notesValue = gateReason ? `${sourceLabel} (${gateReason})` : (opts.notes || sourceLabel);
+  // Column N: keep plain "QR Scan" or "Manual Entry" only
+  const notesValue = opts.notes || sourceLabel;
 
   const time = opts.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const punchDate = opts.date ? normalizeDateKey(opts.date) : todayLabel;
@@ -596,12 +621,13 @@ async function markPunch(rawInput, opts = {}) {
       uid: `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       seq: Date.now() + markedCount,
       id, name: emp.name, dept: emp.dept,
-      action: baseAction, // Column F
+      action: baseAction,        // Column F
+      exitReason: exitReasonVal, // Column H: "Personal" | "Factory Work" | "-"
       status,
       date: punchDate,
       time,
       mode: navigator.onLine ? 'Online' : 'Offline',
-      notes: notesValue,  // Column N
+      notes: notesValue,         // Column N: "QR Scan" | "Manual Entry"
       pending: !navigator.onLine
     };
 
@@ -691,10 +717,10 @@ function getActionBadgeClass(action) {
   return 'absent';
 }
 
-function renderActionCell(action, notes = '') {
+function renderActionCell(action, notes = '', exitReason = '') {
   const base = getBaseAction(action);
   const cls = getActionBadgeClass(base);
-  const reason = base === 'Gate Out' ? (normalizeGateReason(notes) || normalizeGateReason(action)) : '';
+  const reason = base === 'Gate Out' ? (normalizeGateReason(exitReason) || normalizeGateReason(notes) || normalizeGateReason(action)) : '';
   return reason
     ? `<span class="badge ${cls}"><span class="badge-dot"></span>Gate Out</span><div class="gate-reason-sub">${esc(reason)}</div>`
     : `<span class="badge ${cls}"><span class="badge-dot"></span>${esc(base)}</span>`;
@@ -778,7 +804,7 @@ function renderAll(animate = false) {
     ? visiblePunches.map(p => `
       <tr>
         <td><div class="t-emp-name">${esc(p.name)}${p.pending ? '<span class="queued-tag">Queued</span>' : ''}</div><div class="t-emp-sub">${esc(p.id)} &bull; ${esc(p.dept)}</div></td>
-        <td>${renderActionCell(p.action, p.notes)}</td>
+        <td>${renderActionCell(p.action, p.notes, p.exitReason)}</td>
         <td style="font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;white-space:nowrap;">${esc(p.time)}</td>
         <td style="text-align:center;"><button type="button" class="feed-del" data-uid="${esc(p.uid)}" aria-label="Delete">&times;</button></td>
       </tr>`).join('')
