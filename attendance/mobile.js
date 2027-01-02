@@ -906,6 +906,15 @@ async function startScanner(actionLabel) {
       },
       () => {}
     );
+    // Override inline width/height styles injected by html5-qrcode
+    const vid = document.querySelector('#qr-reader video');
+    if (vid) {
+      vid.style.width = '100%';
+      vid.style.height = '100%';
+      vid.style.objectFit = 'cover';
+      vid.style.position = 'absolute';
+      vid.style.inset = '0';
+    }
   } catch (_) {
     await stopScanner();
     showScanBanner('Camera unavailable. Use manual ID entry.', '', true);
