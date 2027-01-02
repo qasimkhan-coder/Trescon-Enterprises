@@ -705,10 +705,10 @@ body {
 
 /* Bottom Dock & Vertically/Horizontally Centered Footer */
 .bottom-dock {
-  flex-shrink: 0;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
+flex-shrink: 0;
+background: var(--surface);
+border-top: 1px solid var(--line);
+padding: 6px 12px 2px; 
 }
 .bottom-tabs {
   display: grid;
@@ -727,8 +727,8 @@ body {
 .tab-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
 .tab-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
 .sticky-footer {
-display: flex; align-items: flex-end; justify-content: center; gap: 4px;
-min-height: 26px; padding: 9.3px 0 2px; margin: 0;
+display: flex; align-items: center; justify-content: center; gap: 4px;
+min-height: 26px; padding: 4px 0; margin: 0;
 text-align: center; font-size: 9.5px; font-weight: 600; color: var(--muted); line-height: 1;
 }
 .sticky-footer .heart { color: #e11d48; display: inline-flex; align-items: center; line-height: 1; vertical-align: middle; }
