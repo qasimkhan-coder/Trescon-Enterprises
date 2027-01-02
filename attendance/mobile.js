@@ -1017,14 +1017,76 @@ function bindEvents() {
   document.querySelectorAll('.gate-sub-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       if (state.selectedAction !== 'Gate Out') return;
+      const reason = btn.dataset.reason;
+      const alreadyActiveSame = state.isScanning && state.selectedAction === 'Gate Out' && state.gateOutReason === reason;
+
+      if (alreadyActiveSame) {
+        // Tapping the same active reason button turns the camera OFF
+        btn.classList.remove('active');
+        state.gateOutReason = '';
+        stopScanner();
+        showToast('Scanner closed');
+        return;
+      }
+
       document.querySelectorAll('.gate-sub-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
-      state.gateOutReason = btn.dataset.reason;
-      if (state.isScanning && state.selectedAction === 'Gate Out') {
-        document.getElementById('camText').textContent = `Scanning: Gate Out (${state.gateOutReason})`;
-      }
+      state.gateOutReason = reason;
+
       const sel = document.getElementById('manualActionSelect');
       if (sel) sel.value = mapActionToDropdownValue('Gate Out', state.gateOutReason);
+
+      // Only start the camera when on the QR Scanner pane
+      if (!document.getElementById('paneManual')?.classList.contains('active')) {
+        startScanner(`Gate Out (${state.gateOutReason})`);
+      }
+    });
+  });
+
+  // Action Cards: Single Tap = Scanner Toggle, Double Tap = Manual Entry + Keypad Focus
+  document.querySelectorAll('.act-card').forEach(card => {
+    let lastTapAt = 0;
+    card.addEventListener('click', () => {
+      const action = card.dataset.action;
+      const now = Date.now();
+      const isDoubleTap = (now - lastTapAt) < 350;
+      lastTapAt = now;
+      playBeep('tap');
+      const alreadySame = state.isScanning && state.selectedAction === action;
+      state.selectedAction = action;
+      document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
+      updateGateOutSubState();
+      const label = action === 'Gate Out' ? (state.gateOutReason ? `Gate Out (${state.gateOutReason})` : 'Gate Out') : action;
+      const dropdownVal = mapActionToDropdownValue(action, state.gateOutReason);
+
+      if (isDoubleTap) {
+        setEntryMode('manual');
+        const sel = document.getElementById('manualActionSelect');
+        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
+        const inp = document.getElementById('manualId');
+        if (inp) setTimeout(() => { inp.focus({ preventScroll: true }); inp.click(); }, 60);
+        return;
+      }
+      if (document.getElementById('paneManual')?.classList.contains('active')) {
+        const sel = document.getElementById('manualActionSelect');
+        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
+        return;
+      }
+      if (action === 'Gate Out') {
+        // Always keep camera on standby or turn it OFF when Gate Out is tapped
+        document.querySelectorAll('.gate-sub-btn').forEach(b => b.classList.remove('active'));
+        state.gateOutReason = '';
+        if (state.isScanning) {
+          stopScanner();
+          showToast('Scanner closed');
+        } else {
+          stopScanner();
+          showToast('Tap Factory Work or Personal Work to scan');
+        }
+        return;
+      }
+      if (alreadySame) { stopScanner(); showToast('Scanner closed'); }
+      else startScanner(label);
     });
   });
 
