@@ -15,22 +15,16 @@ const CONFIG = {
   },
   DAILY_WAGER_ACTIONS: new Set(['Clock In', 'Clock Out']),
   ALL_ACTIONS: ['Clock In', 'Clock Out', 'Break', 'Break Out', 'Gate Out', 'Gate In'],
-  SCAN_COOLDOWN_MS: 2000,  // 2000ms debounce, reset whenever camera closes/reopens
-  AUTO_CLOSE_HOUR: 9,      // Auto close overnight shifts at 09:00 AM
-  AUTO_CLOSE_TIME_LABEL: '09:00 AM'
-};
-
-const ACTION_COLORS = {
-  'Clock In': '#16a34a',
-  'Clock Out': '#2563eb',
-  'Break': '#d97706',
-  'Break Out': '#7c3aed',
-  'Gate Out': '#e11d48',
-  'Gate In': '#0d9488'
+  SCAN_COOLDOWN_MS: 2000,
+  // Dynamic Factory Shift Timings (24-hour HH:MM format)
+  // Can be overridden by server bootstrap config if provided in data.settings
+  SHIFT: {
+    CLOCK_IN_HHMM: '09:00',  // Auto Clock-Out = 1 min before (08:59 AM), Auto Clock-In = 09:00 AM
+    CLOCK_OUT_HHMM: '18:00'  // Gate Out (Personal Work) auto-close = 06:00 PM
+  }
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const PAGE_ORDER = ['pageHome', 'pageAttendance', 'pageHistory'];
 
 const state = {
   staff: [],
@@ -39,7 +33,7 @@ const state = {
   deleteQueue: [],
   filter: 'all',
   selectedAction: 'Clock In',
-  gateOutReason: '',
+  gateOutReason: 'Factory Work',
   html5Qr: null,
   isScanning: false,
   isSyncing: false,
@@ -50,7 +44,7 @@ const state = {
 };
 
 /* =========================================================================
-   2. GENERAL HELPERS, FORMATTERS & SOUND ENGINE (Airy Whisper Click)
+   2. GENERAL HELPERS, SHIFT TIME MATH & SOUND ENGINE
    ========================================================================= */
 function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({
@@ -133,10 +127,22 @@ function normalizeDateKey(raw) {
 
 function formatTime24To12(hhmm) {
   if (!hhmm) return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const [hStr, mStr] = hhmm.split(':');
+  const [hStr, mStr] = String(hhmm).split(':');
   const h = parseInt(hStr, 10);
   if (Number.isNaN(h)) return hhmm;
-  return `${String(h % 12 || 12).padStart(2, '0')}:${mStr || '00'} ${h >= 12 ? 'PM' : 'AM'}`;
+  return `${String(h % 12 || 12).padStart(2, '0')}:${String(mStr || '00').padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+function hhmmToMinutes(hhmm) {
+  const [h, m] = String(hhmm || '00:00').split(':').map(n => parseInt(n, 10) || 0);
+  return h * 60 + m;
+}
+
+function minutesToTime12(totalMins) {
+  const wrapped = ((totalMins % 1440) + 1440) % 1440;
+  const h = Math.floor(wrapped / 60);
+  const m = wrapped % 60;
+  return `${String(h % 12 || 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 }
 
 function parseTimeToMinutes(timeStr) {
@@ -160,11 +166,17 @@ function getBaseAction(actionLabel) {
   return /^Gate Out/i.test(s) ? 'Gate Out' : s;
 }
 
+function normalizeGateReason(label) {
+  const s = String(label || '').trim();
+  if (/\(FW\)|Factory Work|Factory/i.test(s)) return 'Factory Work';
+  if (/\(PW\)|Personal Work|Personal/i.test(s)) return 'Personal Work';
+  return '';
+}
+
 function hasValidApiUrl() {
   return Boolean(CONFIG.APPS_SCRIPT_URL) && !CONFIG.APPS_SCRIPT_URL.includes('REPLACE_WITH_YOUR_DEPLOYMENT_ID');
 }
 
-/* Soft Airy Whisper Click Sound + Success / Error / Scan Beeps */
 function playBeep(type = 'success') {
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -202,8 +214,7 @@ function playBeep(type = 'success') {
       filter.connect(gain);
       gain.connect(state.audioCtx.destination);
       noise.start(now);
-    } else if (type === 'open') tone(620, 0, 0.09, 0.10);
-    else if (type === 'scan') tone(1040, 0, 0.09, 0.16);
+    } else if (type === 'scan') tone(1040, 0, 0.09, 0.16);
     else if (type === 'success') { tone(740, 0, 0.08, 0.14); tone(988, 0.09, 0.12, 0.14); }
     else if (type === 'error') { tone(260, 0, 0.12, 0.16); tone(220, 0.13, 0.14, 0.14); }
   } catch (_) {}
@@ -267,71 +278,115 @@ function loadCache() {
 }
 
 /* =========================================================================
-   4. ATTENDANCE RULES, OVERNIGHT SHIFTS & AUTO-CLOSE (09:00 AM)
+   4. ATTENDANCE RULES & DYNAMIC AUTO CLOCK-OUT / GATE OUT LOGIC
    ========================================================================= */
-function getActiveShiftPunchesFor(empId, todayLabel, yesterdayLabel) {
-  const todayPunches = state.punches
-    .filter(p => p.id === empId && normalizeDateKey(p.date) === todayLabel)
-    .sort((a, b) => (a.seq || 0) - (b.seq || 0));
-  const yestPunches = state.punches
-    .filter(p => p.id === empId && normalizeDateKey(p.date) === yesterdayLabel)
-    .sort((a, b) => (a.seq || 0) - (b.seq || 0));
-
-  const hasOpenOvernight = yestPunches.some(p => getBaseAction(p.action) === 'Clock In') &&
-                           !yestPunches.some(p => getBaseAction(p.action) === 'Clock Out');
-  return hasOpenOvernight
-    ? { punches: [...yestPunches, ...todayPunches], isOvernight: true, shiftDate: yesterdayLabel }
-    : { punches: todayPunches, isOvernight: false, shiftDate: todayLabel };
+function getTodayPunchesFor(empId, todayLabel) {
+  return state.punches
+    .filter(p => normalizeEmpId(p.id) === normalizeEmpId(empId) && normalizeDateKey(p.date) === todayLabel)
+    .sort((a, b) => (parseTimeToMinutes(a.time) - parseTimeToMinutes(b.time)) || ((a.seq || 0) - (b.seq || 0)));
 }
 
-async function enforceOvernightAutoClose() {
-  if (new Date().getHours() < CONFIG.AUTO_CLOSE_HOUR || state.isSyncing) return;
+function getGateOutReasonFromPunch(p) {
+  const fromNotes = normalizeGateReason(p.notes || '');
+  if (fromNotes) return fromNotes;
+  return normalizeGateReason(p.action || '');
+}
+
+async function enforceDynamicAutoRules() {
+  if (state.isSyncing) return;
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const clockInMins = hhmmToMinutes(CONFIG.SHIFT.CLOCK_IN_HHMM);
+  const autoOutMins = clockInMins - 1; // 1 minute before factory Clock-In (e.g., 08:59 AM)
+  const clockOutMins = hhmmToMinutes(CONFIG.SHIFT.CLOCK_OUT_HHMM); // e.g., 06:00 PM
+
+  const autoOutTimeLabel = minutesToTime12(autoOutMins);
+  const autoInTimeLabel = minutesToTime12(clockInMins);
+  const closingTimeLabel = minutesToTime12(clockOutMins);
+
   const todayLabel = formatDateLabel(getTodayIso());
   const yesterdayLabel = formatDateLabel(getYesterdayIso());
-  let autoClosedCount = 0;
+  let addedCount = 0;
+
+  const pushAutoPunch = (emp, action, timeLabel, notes) => {
+    const autoPunch = {
+      uid: `${emp.id}-auto-${action.replace(/\s+/g, '')}-${todayLabel.replace(/\s+/g, '')}-${timeLabel.replace(/\s+/g, '')}`,
+      seq: Date.now() + addedCount,
+      id: emp.id, name: emp.name, dept: emp.dept,
+      action,
+      status: action === 'Clock Out' ? 'out' : 'working',
+      date: todayLabel,
+      time: timeLabel,
+      mode: navigator.onLine ? 'Online' : 'Offline',
+      notes,
+      pending: !navigator.onLine
+    };
+    if (state.punches.some(p => p.uid === autoPunch.uid)) return;
+    state.punches.unshift(autoPunch);
+    addedCount++;
+    if (navigator.onLine && hasValidApiUrl()) {
+      postToSheet({ action: 'punch', payload: autoPunch }).catch(() => {
+        autoPunch.pending = true; state.queue.push(autoPunch); saveCache();
+      });
+    } else {
+      state.queue.push(autoPunch);
+    }
+  };
 
   for (const emp of state.staff) {
-    const yestPunches = state.punches.filter(p => normalizeEmpId(p.id) === normalizeEmpId(emp.id) && normalizeDateKey(p.date) === yesterdayLabel);
-    const todayPunches = state.punches.filter(p => normalizeEmpId(p.id) === normalizeEmpId(emp.id) && normalizeDateKey(p.date) === todayLabel);
-    if (
-      yestPunches.some(p => getBaseAction(p.action) === 'Clock In') &&
-      !yestPunches.some(p => getBaseAction(p.action) === 'Clock Out') &&
-      !todayPunches.some(p => getBaseAction(p.action) === 'Clock Out')
-    ) {
-      const autoPunch = {
-        uid: `${emp.id}-autoclose-${todayLabel.replace(/\s+/g, '')}`,
-        seq: Date.now() + autoClosedCount,
-        id: emp.id, name: emp.name, dept: emp.dept,
-        action: 'Clock Out', status: 'out', date: todayLabel,
-        time: CONFIG.AUTO_CLOSE_TIME_LABEL,
-        mode: navigator.onLine ? 'Online' : 'Offline',
-        notes: 'Auto Clock Out (09:00 AM cutoff)', pending: !navigator.onLine
-      };
-      state.punches.unshift(autoPunch);
-      autoClosedCount++;
-      if (navigator.onLine && hasValidApiUrl()) {
-        postToSheet({ action: 'punch', payload: autoPunch }).catch(() => {
-          autoPunch.pending = true; state.queue.push(autoPunch); saveCache();
-        });
-      } else {
-        state.queue.push(autoPunch);
+    const yestPunches = getTodayPunchesFor(emp.id, yesterdayLabel);
+    const todayPunches = getTodayPunchesFor(emp.id, todayLabel);
+
+    const yestHasIn = yestPunches.some(p => getBaseAction(p.action) === 'Clock In');
+    const yestHasOut = yestPunches.some(p => getBaseAction(p.action) === 'Clock Out');
+    const todayHasIn = todayPunches.some(p => getBaseAction(p.action) === 'Clock In');
+    const todayHasOut = todayPunches.some(p => getBaseAction(p.action) === 'Clock Out');
+
+    // Rule A: Factory Shift & Gate Out (Factory Work / FW) overnight carry-over
+    // Auto Clock-Out 1 minute before factory Clock-In (e.g., 8:59 AM)
+    // Auto Clock-In at exact factory Clock-In time (e.g., 9:00 AM)
+    if (yestHasIn && !yestHasOut) {
+      if (nowMins >= autoOutMins && !todayHasOut) {
+        pushAutoPunch(emp, 'Clock Out', autoOutTimeLabel, 'Auto Clock Out (Next-day shift cutoff)');
+      }
+      if (nowMins >= clockInMins && !todayHasIn) {
+        pushAutoPunch(emp, 'Clock In', autoInTimeLabel, 'Auto Clock In (Factory shift start)');
+      }
+    }
+
+    // Rule B: Gate Out (Personal Work / PW) auto-close at configured factory closing time (e.g., 6:00 PM)
+    // Gate Out (Factory Work / FW) is NOT closed at factory closing time.
+    if (nowMins >= clockOutMins && todayPunches.length && !todayHasOut) {
+      let gateOpen = false;
+      let gateReason = '';
+      for (const p of todayPunches) {
+        const b = getBaseAction(p.action);
+        if (b === 'Gate Out') { gateOpen = true; gateReason = getGateOutReasonFromPunch(p); }
+        else if (b === 'Gate In') { gateOpen = false; gateReason = ''; }
+      }
+      if (gateOpen && gateReason === 'Personal Work') {
+        pushAutoPunch(emp, 'Clock Out', closingTimeLabel, 'Auto Clock Out (Unreturned Personal Work Gate Out)');
       }
     }
   }
-  if (autoClosedCount > 0) {
+
+  if (addedCount > 0) {
     saveCache();
-    showToast(`Auto-closed ${autoClosedCount} overnight shift(s) at ${CONFIG.AUTO_CLOSE_TIME_LABEL}`);
+    showToast(`Applied ${addedCount} auto attendance update(s)`);
   }
 }
 
-function computeEmpDayState(emp, todayLabel, yesterdayLabel) {
-  const shift = getActiveShiftPunchesFor(emp.id, todayLabel, yesterdayLabel);
+// Compute dashboard state strictly for TODAY's date from the ATTENDANCE sheet
+function computeEmpDayState(emp, todayLabel) {
+  const empPunches = getTodayPunchesFor(emp.id, todayLabel);
   let hasClockIn = false, hasClockOut = false, breakOpen = false, gateOpen = false;
-  let hasBreakToday = false, breakState = null, lastAction = 'Absent', lastTime = '--', status = 'absent';
+  let hasBreakToday = false, breakState = null, lastAction = 'Absent', lastTime = '--', lastNotes = '', status = 'absent';
 
-  for (const p of shift.punches) {
+  for (const p of empPunches) {
     const base = getBaseAction(p.action);
-    lastAction = p.action; lastTime = p.time || '--';
+    lastAction = base;
+    lastTime = p.time || '--';
+    lastNotes = p.notes || '';
     if (base === 'Clock In') { hasClockIn = true; status = 'working'; }
     else if (base === 'Clock Out') { hasClockOut = true; breakOpen = false; gateOpen = false; status = 'out'; }
     else if (base === 'Break') { breakOpen = true; hasBreakToday = true; breakState = 'on'; status = 'break'; }
@@ -339,21 +394,21 @@ function computeEmpDayState(emp, todayLabel, yesterdayLabel) {
     else if (base === 'Gate Out') { gateOpen = true; status = 'gateout'; }
     else if (base === 'Gate In') { gateOpen = false; status = breakOpen ? 'break' : 'working'; }
   }
-  return { empPunches: shift.punches, isOvernight: shift.isOvernight, shiftDate: shift.shiftDate, hasClockIn, hasClockOut, breakOpen, gateOpen, hasBreakToday, breakState, lastAction, lastTime, status };
+  return { empPunches, hasClockIn, hasClockOut, breakOpen, gateOpen, hasBreakToday, breakState, lastAction, lastTime, lastNotes, status };
 }
 
-function validatePunch(emp, actionLabel, todayLabel, yesterdayLabel) {
+function validatePunch(emp, actionLabel, todayLabel) {
   if (!emp) return { ok: false, reason: 'Employee not found in master staff list.' };
   if (String(emp.status || 'Active').toLowerCase() === 'inactive') return { ok: false, reason: `${emp.id} is marked as Inactive.` };
   const baseAction = getBaseAction(actionLabel);
   if (normalizePayType(emp.payType) === 'daily' && !CONFIG.DAILY_WAGER_ACTIONS.has(baseAction)) {
     return { ok: false, reason: 'Daily Wager staff: only Clock In and Clock Out are allowed.' };
   }
-  const day = computeEmpDayState(emp, todayLabel, yesterdayLabel);
+  const day = computeEmpDayState(emp, todayLabel);
   switch (baseAction) {
     case 'Clock In':
       if (day.hasClockIn && !day.hasClockOut) return { ok: false, reason: 'Employee is already Clocked In.' };
-      if (day.hasClockIn && day.hasClockOut && !day.isOvernight) return { ok: false, reason: 'Clock In is allowed only once per day.' };
+      if (day.hasClockIn && day.hasClockOut) return { ok: false, reason: 'Clock In is allowed only once per day.' };
       return { ok: true };
     case 'Clock Out':
       if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
@@ -411,19 +466,21 @@ function normalizeStaffRow(row) {
 
 function normalizePunchRow(row, idx = 0) {
   const id = normalizeEmpId(row.id || row.empId || row['QR / EMP ID'] || '');
-  const action = String(row.action || row['Action'] || 'Clock In').trim();
-  const base = getBaseAction(action);
+  const rawAction = String(row.action || row['Action'] || 'Clock In').trim();
+  const base = getBaseAction(rawAction);
   const status = base === 'Clock Out' ? 'out' : base === 'Gate Out' ? 'gateout' : base === 'Gate In' ? 'gatein' : base === 'Break' ? 'break' : base === 'Break Out' ? 'return' : 'working';
   const date = normalizeDateKey(row.date || row['Date'] || formatDateLabel(getTodayIso()));
   const time = String(row.time || row['Timestamp'] || '').trim();
+  const notes = String(row.notes || row['Notes / Remarks'] || '').trim();
   return {
-    uid: row.uid || `${id}|${date}|${action}|${time}|${idx}`,
+    uid: row.uid || `${id}|${date}|${base}|${time}|${idx}`,
     seq: Number(row.seq || idx + 1),
     id, name: String(row.name || row['Employee Name'] || id).trim(),
     dept: String(row.dept || row['Department / Section'] || 'General').trim(),
-    action, status, date, time,
+    action: base, // Column F is always plain "Gate Out"
+    status, date, time,
     mode: String(row.mode || row['Device / Mode'] || 'Online').trim(),
-    notes: String(row.notes || row['Notes / Remarks'] || '').trim(),
+    notes,
     pending: Boolean(row.pending)
   };
 }
@@ -431,7 +488,7 @@ function normalizePunchRow(row, idx = 0) {
 function isSamePunchRecord(a, b) {
   return normalizeEmpId(a.id) === normalizeEmpId(b.id) &&
          normalizeDateKey(a.date) === normalizeDateKey(b.date) &&
-         String(a.action || '').trim().toLowerCase() === String(b.action || '').trim().toLowerCase() &&
+         getBaseAction(a.action).toLowerCase() === getBaseAction(b.action).toLowerCase() &&
          String(a.time || '').trim().toLowerCase() === String(b.time || '').trim().toLowerCase();
 }
 
@@ -444,6 +501,13 @@ async function fetchSheetData() {
     const res = await fetch(`${CONFIG.APPS_SCRIPT_URL}?action=bootstrap&_=${Date.now()}`, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+
+    // Update dynamic factory shift timings if provided by backend
+    if (data.settings) {
+      if (data.settings.clockInTime) CONFIG.SHIFT.CLOCK_IN_HHMM = data.settings.clockInTime;
+      if (data.settings.clockOutTime) CONFIG.SHIFT.CLOCK_OUT_HHMM = data.settings.clockOutTime;
+    }
+
     if (Array.isArray(data.employees)) state.staff = data.employees.map(normalizeStaffRow).filter(e => e.id);
     if (Array.isArray(data.attendance)) {
       const serverPunches = data.attendance
@@ -453,7 +517,7 @@ async function fetchSheetData() {
       const pendingPunches = state.queue.map((q, i) => normalizePunchRow({ ...q, pending: true }, 100000 + i));
       state.punches = [...pendingPunches, ...serverPunches];
     }
-    await enforceOvernightAutoClose();
+    await enforceDynamicAutoRules();
     saveCache(); renderAll(true);
   } catch (err) {
     console.error('Sheet fetch error:', err);
@@ -496,7 +560,7 @@ async function flushQueues() {
 }
 
 /* =========================================================================
-   6. MARK & DELETE ATTENDANCE (Supports Single & Multiple Manual IDs)
+   6. MARK & DELETE ATTENDANCE (Column F = plain "Gate Out", Column N = source + reason)
    ========================================================================= */
 async function markPunch(rawInput, opts = {}) {
   const ids = parseManualIds(rawInput);
@@ -506,16 +570,14 @@ async function markPunch(rawInput, opts = {}) {
     return;
   }
 
-  if (!opts.action && state.selectedAction === 'Gate Out' && !state.gateOutReason) {
-    playBeep('error');
-    showScanBanner('Please select Factory Work or Personal Work first.', '', true);
-    showToast('Select Gate Out reason first');
-    return;
-  }
-
   const todayLabel = formatDateLabel(getTodayIso());
-  const yesterdayLabel = formatDateLabel(getYesterdayIso());
-  const chosenAction = opts.action || (state.selectedAction === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : state.selectedAction);
+  const rawAction = opts.action || (state.selectedAction === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : state.selectedAction);
+  const baseAction = getBaseAction(rawAction); // Column F: always plain "Gate Out"
+  const gateReason = baseAction === 'Gate Out' ? (normalizeGateReason(rawAction) || state.gateOutReason) : '';
+  const sourceLabel = opts.source || 'Manual Entry';
+  // Column N: e.g. "QR Scan (Factory Work)" or "Manual Entry (Personal Work)"
+  const notesValue = gateReason ? `${sourceLabel} (${gateReason})` : (opts.notes || sourceLabel);
+
   const time = opts.time || new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const punchDate = opts.date ? normalizeDateKey(opts.date) : todayLabel;
   const uniqueIds = [...new Set(ids.map(normalizeEmpId))];
@@ -526,17 +588,21 @@ async function markPunch(rawInput, opts = {}) {
 
   for (const id of uniqueIds) {
     const emp = state.staff.find(e => e.id === id);
-    const check = validatePunch(emp, chosenAction, todayLabel, yesterdayLabel);
+    const check = validatePunch(emp, baseAction, todayLabel);
     if (!check.ok) { lastError = `${id}: ${check.reason}`; continue; }
 
-    const base = getBaseAction(chosenAction);
-    const status = base === 'Clock Out' ? 'out' : base === 'Gate Out' ? 'gateout' : base === 'Gate In' ? 'gatein' : base === 'Break' ? 'break' : base === 'Break Out' ? 'return' : 'working';
+    const status = baseAction === 'Clock Out' ? 'out' : baseAction === 'Gate Out' ? 'gateout' : baseAction === 'Gate In' ? 'gatein' : baseAction === 'Break' ? 'break' : baseAction === 'Break Out' ? 'return' : 'working';
     const punch = {
       uid: `${id}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       seq: Date.now() + markedCount,
-      id, name: emp.name, dept: emp.dept, action: chosenAction, status,
-      date: punchDate, time, mode: navigator.onLine ? 'Online' : 'Offline',
-      notes: opts.notes || '', pending: !navigator.onLine
+      id, name: emp.name, dept: emp.dept,
+      action: baseAction, // Column F
+      status,
+      date: punchDate,
+      time,
+      mode: navigator.onLine ? 'Online' : 'Offline',
+      notes: notesValue,  // Column N
+      pending: !navigator.onLine
     };
 
     state.punches.unshift(punch);
@@ -563,7 +629,8 @@ async function markPunch(rawInput, opts = {}) {
   updateEmpPreview('');
   saveCache(); renderAll(false); updateNetworkDot();
   playBeep('success');
-  showScanBanner(markedCount === 1 ? `${lastName} — ${chosenAction}` : `${markedCount} employees — ${chosenAction}`, time, false);
+  const displayLabel = gateReason ? `Gate Out (${gateReason})` : baseAction;
+  showScanBanner(markedCount === 1 ? `${lastName} — ${displayLabel}` : `${markedCount} employees — ${displayLabel}`, time, false);
   if (lastError) showToast(`Skipped: ${lastError}`);
 }
 
@@ -603,7 +670,7 @@ async function confirmDeletePunch() {
 }
 
 /* =========================================================================
-   7. UI RENDERING (KPIs, EMPLOYEE TABLE, HISTORY FEED & LIVE PREVIEW)
+   7. UI RENDERING (Today-Only KPIs, Employee Table & Daily Punches Feed)
    ========================================================================= */
 const FILTER_TITLES = {
   'all': 'All Employees', 'salary': 'Salary Staff', 'daily': 'Daily Wager',
@@ -624,20 +691,23 @@ function getActionBadgeClass(action) {
   return 'absent';
 }
 
-function renderActionCell(action) {
-  const cls = getActionBadgeClass(action);
-  const m = String(action || '').match(/^Gate Out\s*\((.+)\)$/i);
-  return m
-    ? `<span class="badge ${cls}"><span class="badge-dot"></span>Gate Out</span><div class="gate-reason-sub">${esc(m[1].trim())}</div>`
-    : `<span class="badge ${cls}"><span class="badge-dot"></span>${esc(action)}</span>`;
+function renderActionCell(action, notes = '') {
+  const base = getBaseAction(action);
+  const cls = getActionBadgeClass(base);
+  const reason = base === 'Gate Out' ? (normalizeGateReason(notes) || normalizeGateReason(action)) : '';
+  return reason
+    ? `<span class="badge ${cls}"><span class="badge-dot"></span>Gate Out</span><div class="gate-reason-sub">${esc(reason)}</div>`
+    : `<span class="badge ${cls}"><span class="badge-dot"></span>${esc(base)}</span>`;
 }
 
 function renderAll(animate = false) {
   const todayLabel = formatDateLabel(getTodayIso());
-  const yesterdayLabel = formatDateLabel(getYesterdayIso());
   document.getElementById('todayDatePill').textContent = todayLabel;
 
-  const enriched = state.staff.map(emp => ({ emp, day: computeEmpDayState(emp, todayLabel, yesterdayLabel) }));
+  // Strictly today's ATTENDANCE rows
+  const todayPunches = state.punches.filter(p => normalizeDateKey(p.date) === todayLabel);
+  const enriched = state.staff.map(emp => ({ emp, day: computeEmpDayState(emp, todayLabel) }));
+
   const salary = enriched.filter(x => x.emp.payType === 'salary');
   const daily = enriched.filter(x => x.emp.payType === 'daily');
   const working = enriched.filter(x => x.day.hasClockIn && !x.day.hasClockOut);
@@ -646,7 +716,6 @@ function renderAll(animate = false) {
   const brkAll = enriched.filter(x => x.day.hasBreakToday);
   const brkOn = enriched.filter(x => x.day.breakOpen);
   const brkRet = enriched.filter(x => x.day.hasBreakToday && !x.day.breakOpen);
-  const todayPunches = state.punches.filter(p => normalizeDateKey(p.date) === todayLabel);
 
   const vals = {
     cAll: enriched.length, cSalary: salary.length, cDaily: daily.length,
@@ -694,22 +763,22 @@ function renderAll(animate = false) {
     ? filtered.map(({ emp, day }) => `
       <tr>
         <td style="text-align:center;white-space:nowrap;"><span class="emp-id-pill">${esc(emp.id)}</span></td>
-        <td><div class="t-emp-name">${esc(emp.name)}${day.isOvernight && !day.hasClockOut ? '<span class="overnight-tag">Overnight</span>' : ''}</div><div class="t-emp-sub">${esc(emp.dept)}</div></td>
-        <td>${renderActionCell(day.lastAction)}</td>
+        <td><div class="t-emp-name">${esc(emp.name)}</div><div class="t-emp-sub">${esc(emp.dept)}</div></td>
+        <td>${renderActionCell(day.lastAction, day.lastNotes)}</td>
         <td style="font-variant-numeric:tabular-nums;font-weight:600;color:var(--muted);white-space:nowrap;">${esc(day.lastTime)}</td>
       </tr>`).join('')
     : '<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:18px;">No matching employees</td></tr>';
 
   const pq = (document.getElementById('punchSearch')?.value || '').trim().toLowerCase();
   const visiblePunches = todayPunches
-    .filter(p => !pq || p.id.toLowerCase().includes(pq) || p.name.toLowerCase().includes(pq) || p.dept.toLowerCase().includes(pq) || p.action.toLowerCase().includes(pq))
+    .filter(p => !pq || p.id.toLowerCase().includes(pq) || p.name.toLowerCase().includes(pq) || p.dept.toLowerCase().includes(pq) || p.action.toLowerCase().includes(pq) || (p.notes || '').toLowerCase().includes(pq))
     .sort((a, b) => parseTimeToMinutes(b.time) - parseTimeToMinutes(a.time));
   document.getElementById('punchCount').textContent = visiblePunches.length;
   document.getElementById('feedTableBody').innerHTML = visiblePunches.length
     ? visiblePunches.map(p => `
       <tr>
         <td><div class="t-emp-name">${esc(p.name)}${p.pending ? '<span class="queued-tag">Queued</span>' : ''}</div><div class="t-emp-sub">${esc(p.id)} &bull; ${esc(p.dept)}</div></td>
-        <td>${renderActionCell(p.action)}</td>
+        <td>${renderActionCell(p.action, p.notes)}</td>
         <td style="font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;white-space:nowrap;">${esc(p.time)}</td>
         <td style="text-align:center;"><button type="button" class="feed-del" data-uid="${esc(p.uid)}" aria-label="Delete">&times;</button></td>
       </tr>`).join('')
@@ -721,7 +790,7 @@ function updateEmpPreview(rawId) {
   if (!card) return;
   const ids = parseManualIds(rawId);
   if (!ids.length) { card.classList.remove('show', 'error'); card.innerHTML = ''; return; }
-  const todayLabel = formatDateLabel(getTodayIso()), yestLabel = formatDateLabel(getYesterdayIso());
+  const todayLabel = formatDateLabel(getTodayIso());
 
   if (ids.length === 1) {
     const id = normalizeEmpId(ids[0]);
@@ -731,9 +800,9 @@ function updateEmpPreview(rawId) {
       card.innerHTML = `<span style="font-size:12px;font-weight:700;">Employee not found (${esc(id)})</span>`;
       return;
     }
-    const day = computeEmpDayState(emp, todayLabel, yestLabel);
+    const day = computeEmpDayState(emp, todayLabel);
     card.classList.remove('error'); card.classList.add('show');
-    card.innerHTML = `<div style="min-width:0;"><div class="t-emp-name">${esc(emp.name)} <span class="emp-id-pill" style="margin-left:4px;">${esc(emp.id)}</span></div><div class="t-emp-sub">${esc(emp.dept)} &bull; ${emp.payType === 'salary' ? 'Salary' : 'Daily Wager'}</div></div>${renderActionCell(day.lastAction)}`;
+    card.innerHTML = `<div style="min-width:0;"><div class="t-emp-name">${esc(emp.name)} <span class="emp-id-pill" style="margin-left:4px;">${esc(emp.id)}</span></div><div class="t-emp-sub">${esc(emp.dept)} &bull; ${emp.payType === 'salary' ? 'Salary' : 'Daily Wager'}</div></div>${renderActionCell(day.lastAction, day.lastNotes)}`;
     return;
   }
 
@@ -747,45 +816,44 @@ function updateEmpPreview(rawId) {
 }
 
 /* =========================================================================
-   8. QR CAMERA SCANNER (Always-Visible Standby Mode + 2s Cooldown)
+   8. QR CAMERA SCANNER (Always-Visible Standby UI + 2000ms Debounce)
    ========================================================================= */
-function setScannerStandbyUI(isLive, label = '', actionKey = '') {
-  const scannerCard = document.getElementById('scannerCard') || document.getElementById('cameraBox');
-  const statusText = document.getElementById('statusText') || document.getElementById('camText');
-  if (scannerCard) {
-    scannerCard.classList.toggle('is-live', isLive);
-    scannerCard.classList.toggle('open', isLive);
-    if (isLive) {
-      const base = getBaseAction(actionKey || label);
-      scannerCard.style.setProperty('--active-color', ACTION_COLORS[base] || '#16a34a');
-    } else {
-      scannerCard.style.setProperty('--active-color', '#16a34a');
-    }
-  }
-  if (statusText) {
-    statusText.textContent = isLive ? `Scanning: ${label}` : 'Camera Ready (Standby)';
-  }
-  if (!isLive) {
-    document.querySelectorAll('.act-card').forEach(c => c.classList.remove('active'));
-  }
-}
+const ACTION_COLORS = {
+  'Clock In': '#16a34a',
+  'Clock Out': '#2563eb',
+  'Break': '#d97706',
+  'Break Out': '#7c3aed',
+  'Gate Out': '#e11d48',
+  'Gate In': '#0d9488'
+};
 
 async function stopScanner() {
   state.isScanning = false;
-  state.lastScan = { id: '', at: 0 }; // Reset cooldown whenever camera closes
+  state.lastScan = { id: '', at: 0 };
   if (state.html5Qr) {
     try { if (state.html5Qr.isScanning) await state.html5Qr.stop(); state.html5Qr.clear(); } catch (_) {}
     state.html5Qr = null;
   }
-  setScannerStandbyUI(false);
+  const card = document.getElementById('scannerCard');
+  if (card) {
+    card.classList.remove('is-live');
+    card.style.setProperty('--active-color', '#16a34a');
+  }
+  const txt = document.getElementById('camText');
+  if (txt) txt.textContent = 'Camera Ready (Standby)';
 }
 
 async function startScanner(actionLabel) {
   await stopScanner();
   if (typeof Html5Qrcode === 'undefined') { showScanBanner('Scanner library unavailable offline. Use manual ID.', '', true); return; }
-  document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c.dataset.action === state.selectedAction));
-  setScannerStandbyUI(true, actionLabel, state.selectedAction);
-  
+  const card = document.getElementById('scannerCard');
+  const base = getBaseAction(actionLabel);
+  if (card) {
+    card.style.setProperty('--active-color', ACTION_COLORS[base] || '#16a34a');
+    card.classList.add('is-live');
+  }
+  document.getElementById('camText').textContent = `Scanning: ${actionLabel}`;
+
   try {
     state.html5Qr = new Html5Qrcode('qr-reader', { experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
     state.isScanning = true;
@@ -799,7 +867,7 @@ async function startScanner(actionLabel) {
         if (state.lastScan.id === normId && now - state.lastScan.at < CONFIG.SCAN_COOLDOWN_MS) return;
         state.lastScan = { id: normId, at: now };
         playBeep('scan');
-        markPunch(normId, { action: actionLabel, notes: 'QR Scan' });
+        markPunch(normId, { action: actionLabel, source: 'QR Scan' });
       },
       () => {}
     );
@@ -810,7 +878,7 @@ async function startScanner(actionLabel) {
 }
 
 /* =========================================================================
-   9. INTERACTIONS: SWIPE, DOUBLE-TAP, THEME, SCALE & NAVIGATION
+   9. INTERACTIONS: SWIPE, DOUBLE-TAP, AUTO-HIDE SCROLLBAR, THEME & SCALE
    ========================================================================= */
 function switchPage(pageId) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.page === pageId));
@@ -841,10 +909,7 @@ function updateGateOutSubState() {
   const isGateOut = state.selectedAction === 'Gate Out';
   gateSub.classList.toggle('open', isGateOut);
   gateSub.setAttribute('aria-disabled', isGateOut ? 'false' : 'true');
-  gateSub.querySelectorAll('.gate-sub-btn').forEach(btn => {
-    btn.disabled = !isGateOut;
-    btn.classList.toggle('active', isGateOut && btn.dataset.reason === state.gateOutReason);
-  });
+  gateSub.querySelectorAll('.gate-sub-btn').forEach(btn => { btn.disabled = !isGateOut; });
 }
 
 function syncThemeIcon() {
@@ -880,11 +945,27 @@ async function hardRefreshApp() {
   window.location.replace(`${window.location.href.split('?')[0].split('#')[0]}?v=${Date.now()}`);
 }
 
+function mapActionToDropdownValue(action, reason) {
+  if (action === 'Gate Out') return reason === 'Personal Work' ? 'Gate Out (PW)' : 'Gate Out (FW)';
+  return action;
+}
+
 function bindEvents() {
   document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page)));
   document.querySelectorAll('.mode-tab[data-mode]').forEach(btn => btn.addEventListener('click', () => setEntryMode(btn.dataset.mode)));
   document.querySelectorAll('.kpi-simple').forEach(btn => btn.addEventListener('click', () => setFilter(btn.dataset.kpi)));
   document.querySelectorAll('[data-filter]').forEach(el => el.addEventListener('click', () => setFilter(el.dataset.filter)));
+
+  // Auto-hide scrollbar for Daily Punches (visible only while actively scrolling)
+  const punchScroll = document.getElementById('punchTableScroll');
+  if (punchScroll) {
+    let scrollHideTimer = null;
+    punchScroll.addEventListener('scroll', () => {
+      punchScroll.classList.add('is-scrolling');
+      clearTimeout(scrollHideTimer);
+      scrollHideTimer = setTimeout(() => punchScroll.classList.remove('is-scrolling'), 700);
+    }, { passive: true });
+  }
 
   const bindSearch = (inpId, clrId) => {
     const inp = document.getElementById(inpId), clr = document.getElementById(clrId);
@@ -904,11 +985,11 @@ function bindEvents() {
       document.querySelectorAll('.gate-sub-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       state.gateOutReason = btn.dataset.reason;
-      const label = `Gate Out (${state.gateOutReason})`;
+      if (state.isScanning && state.selectedAction === 'Gate Out') {
+        document.getElementById('camText').textContent = `Scanning: Gate Out (${state.gateOutReason})`;
+      }
       const sel = document.getElementById('manualActionSelect');
-      if (sel && Array.from(sel.options).some(o => o.value === label)) sel.value = label;
-      if (document.getElementById('paneManual')?.classList.contains('active')) return;
-      startScanner(label);
+      if (sel) sel.value = mapActionToDropdownValue('Gate Out', state.gateOutReason);
     });
   });
 
@@ -923,38 +1004,30 @@ function bindEvents() {
       playBeep('tap');
       const alreadySame = state.isScanning && state.selectedAction === action;
       state.selectedAction = action;
-      if (action === 'Gate Out' && !alreadySame) {
-        state.gateOutReason = '';
-      }
       document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
       updateGateOutSubState();
-      const label = action === 'Gate Out' ? (state.gateOutReason ? `Gate Out (${state.gateOutReason})` : 'Gate Out') : action;
+      const label = action === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : action;
+      const dropdownVal = mapActionToDropdownValue(action, state.gateOutReason);
 
       if (isDoubleTap) {
         setEntryMode('manual');
         const sel = document.getElementById('manualActionSelect');
-        if (sel && Array.from(sel.options).some(o => o.value === label)) sel.value = label;
+        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
         const inp = document.getElementById('manualId');
         if (inp) setTimeout(() => { inp.focus({ preventScroll: true }); inp.click(); }, 60);
         return;
       }
       if (document.getElementById('paneManual')?.classList.contains('active')) {
         const sel = document.getElementById('manualActionSelect');
-        if (sel && Array.from(sel.options).some(o => o.value === label)) sel.value = label;
+        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
         return;
       }
       if (alreadySame) { stopScanner(); showToast('Scanner closed'); }
-      else if (action === 'Gate Out' && !state.gateOutReason) {
-        stopScanner();
-        document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
-        showToast('Select Factory Work or Personal Work');
-      }
       else startScanner(label);
     });
   });
 
   document.getElementById('stopBtn')?.addEventListener('click', stopScanner);
-  document.getElementById('closeBtn')?.addEventListener('click', stopScanner);
 
   // Manual Input & Live Employee Preview
   const manualId = document.getElementById('manualId');
@@ -975,12 +1048,11 @@ function bindEvents() {
       action: document.getElementById('manualActionSelect')?.value || null,
       date: document.getElementById('manualDate')?.value ? formatDateLabel(document.getElementById('manualDate').value) : undefined,
       time: document.getElementById('manualTime')?.value ? formatTime24To12(document.getElementById('manualTime').value) : undefined,
-      notes: 'Manual Entry'
+      source: 'Manual Entry'
     });
   }
   document.getElementById('manualMarkBtn')?.addEventListener('click', submitManualEntry);
-  document.getElementById('manualDate')?.addEventListener('change', syncManualDateDisplay);
-  document.getElementById('manualDate')?.addEventListener('input', syncManualDateDisplay);
+
   const pageAtt = document.getElementById('pageAttendance');
   const viewport = document.getElementById('modeViewport');
   const track = document.getElementById('modeTrack');
@@ -1058,7 +1130,6 @@ function bindEvents() {
   syncThemeIcon();
   updateGateOutSubState();
   syncManualDateDisplay();
-  setScannerStandbyUI(false);
   loadCache();
   updateNetworkDot();
   bindEvents();
@@ -1066,5 +1137,5 @@ function bindEvents() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   await flushQueues();
   await fetchSheetData();
-  setInterval(enforceOvernightAutoClose, 60 * 1000);
+  setInterval(enforceDynamicAutoRules, 60 * 1000);
 })();
