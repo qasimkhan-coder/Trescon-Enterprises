@@ -381,65 +381,140 @@ async function enforceDynamicAutoRules() {
 // Compute dashboard state strictly for TODAY's date from the ATTENDANCE sheet
 function computeEmpDayState(emp, todayLabel) {
   const empPunches = getTodayPunchesFor(emp.id, todayLabel);
-  let hasClockIn = false, hasClockOut = false, breakOpen = false, gateOpen = false;
-  let hasBreakToday = false, breakState = null, lastAction = 'Absent', lastTime = '--', lastNotes = '', status = 'absent';
+  
+  let hasClockIn = false;
+  let hasClockOut = false;
+  let isCurrentlyClockedIn = false; // Naya flag: kya abhi session open hai?
+  let breakOpen = false;
+  let gateOpen = false;
+  let hasBreakToday = false;
+  let breakState = null;
+  let lastAction = 'Absent';
+  let lastTime = '--';
+  let lastNotes = '';
+  let status = 'absent';
 
   for (const p of empPunches) {
     const base = getBaseAction(p.action);
     lastAction = base;
     lastTime = p.time || '--';
     lastNotes = p.notes || '';
+
     if (base === 'Clock In') {
       hasClockIn = true;
-      hasClockOut = false; // If employee clocks in again after an auto/previous Clock Out, they are actively working
+      isCurrentlyClockedIn = true; // Session open ho gaya
+      hasClockOut = false;         // Active session ke liye Clock Out reset
       status = 'working';
+    } else if (base === 'Clock Out') {
+      hasClockOut = true;
+      isCurrentlyClockedIn = false; // Session close ho gaya
+      breakOpen = false;
+      gateOpen = false;
+      status = 'out';
+    } else if (base === 'Break') {
+      breakOpen = true;
+      hasBreakToday = true;
+      breakState = 'on';
+      status = 'break';
+    } else if (base === 'Break Out') {
+      breakOpen = false;
+      breakState = 'ret';
+      status = gateOpen ? 'gateout' : 'break';
+    } else if (base === 'Gate Out') {
+      gateOpen = true;
+      status = 'gateout';
+    } else if (base === 'Gate In') {
+      gateOpen = false;
+      status = breakOpen ? 'break' : 'working';
     }
-    else if (base === 'Clock Out') { hasClockOut = true; breakOpen = false; gateOpen = false; status = 'out'; }
-    else if (base === 'Break') { breakOpen = true; hasBreakToday = true; breakState = 'on'; status = 'break'; }
-    else if (base === 'Break Out') { breakOpen = false; breakState = 'ret'; status = gateOpen ? 'gateout' : 'break'; }
-    else if (base === 'Gate Out') { gateOpen = true; status = 'gateout'; }
-    else if (base === 'Gate In') { gateOpen = false; status = breakOpen ? 'break' : 'working'; }
   }
-  return { empPunches, hasClockIn, hasClockOut, breakOpen, gateOpen, hasBreakToday, breakState, lastAction, lastTime, lastNotes, status };
+
+  return {
+    empPunches,
+    hasClockIn,
+    hasClockOut,
+    isCurrentlyClockedIn,
+    breakOpen,
+    gateOpen,
+    hasBreakToday,
+    breakState,
+    lastAction,
+    lastTime,
+    lastNotes,
+    status
+  };
 }
 
 function validatePunch(emp, actionLabel, todayLabel) {
   if (!emp) return { ok: false, reason: 'Employee not found in master staff list.' };
-  if (String(emp.status || 'Active').toLowerCase() === 'inactive') return { ok: false, reason: `${emp.id} is marked as Inactive.` };
+  if (String(emp.status || 'Active').toLowerCase() === 'inactive') {
+    return { ok: false, reason: `${emp.id} is marked as Inactive.` };
+  }
+
   const baseAction = getBaseAction(actionLabel);
   if (normalizePayType(emp.payType) === 'daily' && !CONFIG.DAILY_WAGER_ACTIONS.has(baseAction)) {
     return { ok: false, reason: 'Daily Wager staff: only Clock In and Clock Out are allowed.' };
   }
+
   const day = computeEmpDayState(emp, todayLabel);
+
   switch (baseAction) {
     case 'Clock In':
-      if (day.hasClockIn && !day.hasClockOut) return { ok: false, reason: 'Employee is already Clocked In.' };
-      if (day.hasClockIn && day.hasClockOut) return { ok: false, reason: 'Clock In is allowed only once per day.' };
+      // Agar pehle se session open hai to dobara Clock In nahi karne dena
+      if (day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Employee is already Clocked In.' };
+      }
       return { ok: true };
+
     case 'Clock Out':
-      if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
-      if (day.hasClockOut) return { ok: false, reason: 'Employee has already Clocked Out.' };
-      if (day.breakOpen) return { ok: false, reason: 'Complete Break Out before Clock Out.' };
+      // Sirf tabhi Clock Out allow hoga jab abhi active Clock In session chal raha ho
+      if (!day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Active Clock In is required before Clock Out.' };
+      }
+      if (day.breakOpen) {
+        return { ok: false, reason: 'Complete Break Out before Clock Out.' };
+      }
       return { ok: true };
+
     case 'Break':
-      if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required before starting a Break.' };
-      if (day.hasClockOut) return { ok: false, reason: 'Cannot start a Break after Clock Out.' };
-      if (day.gateOpen) return { ok: false, reason: 'Employee is currently Gate Out. Complete Gate In first.' };
-      if (day.breakOpen) return { ok: false, reason: 'Break is already open. Complete Break Out first.' };
+      if (!day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Clock In is required before starting a Break.' };
+      }
+      if (day.gateOpen) {
+        return { ok: false, reason: 'Employee is currently Gate Out. Complete Gate In first.' };
+      }
+      if (day.breakOpen) {
+        return { ok: false, reason: 'Break is already open. Complete Break Out first.' };
+      }
       return { ok: true };
+
     case 'Break Out':
-      if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
-      if (!day.breakOpen) return { ok: false, reason: 'Break Out is only allowed when Break is open.' };
+      if (!day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Clock In is required first.' };
+      }
+      if (!day.breakOpen) {
+        return { ok: false, reason: 'Break Out is only allowed when Break is open.' };
+      }
       return { ok: true };
+
     case 'Gate Out':
-      if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required before Gate Out.' };
-      if (day.hasClockOut) return { ok: false, reason: 'Cannot mark Gate Out after Clock Out.' };
-      if (day.gateOpen) return { ok: false, reason: 'Gate Out is already open. Complete Gate In first.' };
+      if (!day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Clock In is required before Gate Out.' };
+      }
+      if (day.gateOpen) {
+        return { ok: false, reason: 'Gate Out is already open. Complete Gate In first.' };
+      }
       return { ok: true };
+
     case 'Gate In':
-      if (!day.hasClockIn) return { ok: false, reason: 'Clock In is required first.' };
-      if (!day.gateOpen) return { ok: false, reason: 'Gate In is only allowed when Gate Out is open.' };
+      if (!day.isCurrentlyClockedIn) {
+        return { ok: false, reason: 'Clock In is required first.' };
+      }
+      if (!day.gateOpen) {
+        return { ok: false, reason: 'Gate In is only allowed when Gate Out is open.' };
+      }
       return { ok: true };
+
     default:
       return { ok: false, reason: 'Invalid attendance action.' };
   }
