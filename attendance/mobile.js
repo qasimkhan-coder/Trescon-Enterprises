@@ -1090,44 +1090,6 @@ function bindEvents() {
     });
   });
 
-  // Action Cards: Single Tap = Scanner Toggle, Double Tap = Manual Entry + Keypad Focus
-  document.querySelectorAll('.act-card').forEach(card => {
-    let lastTapAt = 0;
-    card.addEventListener('click', () => {
-      const action = card.dataset.action;
-      const now = Date.now();
-      const isDoubleTap = (now - lastTapAt) < 350;
-      lastTapAt = now;
-      playBeep('tap');
-      const alreadySame = state.isScanning && state.selectedAction === action;
-      state.selectedAction = action;
-      document.querySelectorAll('.act-card').forEach(c => c.classList.toggle('active', c === card));
-      updateGateOutSubState();
-      const label = action === 'Gate Out' ? `Gate Out (${state.gateOutReason})` : action;
-      const dropdownVal = mapActionToDropdownValue(action, state.gateOutReason);
-
-      if (isDoubleTap) {
-        setEntryMode('manual');
-        const sel = document.getElementById('manualActionSelect');
-        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
-        const inp = document.getElementById('manualId');
-        if (inp) setTimeout(() => { inp.focus({ preventScroll: true }); inp.click(); }, 60);
-        return;
-      }
-      if (document.getElementById('paneManual')?.classList.contains('active')) {
-        const sel = document.getElementById('manualActionSelect');
-        if (sel && Array.from(sel.options).some(o => o.value === dropdownVal)) sel.value = dropdownVal;
-        return;
-      }
-      if (alreadySame) { stopScanner(); showToast('Scanner closed'); }
-      else if (action === 'Gate Out' && !state.gateOutReason) {
-        stopScanner();
-        showScanBanner('Select Factory Work or Personal Work first.', '', true);
-        showToast('Select Gate Out reason first');
-      } else startScanner(label);
-    });
-  });
-
   // Manual Input & Live Employee Preview
   const manualId = document.getElementById('manualId');
   const manualClear = document.getElementById('manualClearBtn');
