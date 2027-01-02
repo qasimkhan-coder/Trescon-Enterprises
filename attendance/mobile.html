@@ -473,10 +473,10 @@ body {
   border-radius: 99px; opacity: 0; pointer-events: none;
 }
 .scanner-card.is-live .scan-laser { opacity: 1; animation: scanLaserMove 2s ease-in-out infinite; }
-@keyframes scanLaserMove { 0%,100% { top: 24px; } 50% { top: 182px; } }
-#qr-reader { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; border-radius: 12px; overflow: hidden; display: none; }
+#qr-reader { position: absolute; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; border-radius: 12px; overflow: hidden; display: none; border: none !important; }
 .scanner-card.is-live #qr-reader { display: block; }
-#qr-reader video { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 12px; }
+#qr-reader > div { width: 100% !important; height: 100% !important; }
+#qr-reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 12px; display: block !important; }
 #qr-shaded-region { display: none !important; opacity: 0 !important; border: none !important; }
 .scan-banner {
   display: none; align-items: center; justify-content: space-between; gap: 8px;
@@ -953,7 +953,7 @@ input[type="time"].meta-input {
         <span>History</span>
       </button>
     </div>
-    <footer class="sticky-footer">Made with <span class="heart">&hearts;</span> by Qasim Abdulhaq Khan</footer>
+    <footer class="sticky-footer">Created with <span class="heart">&hearts;</span> by Qasim Abdulhaq Khan</footer>
   </nav>
 </div>
 
