@@ -4,16 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Trescon Enterprises — QR Attendance</title>
-<link rel="manifest" href="./manifest.webmanifest">
 <meta name="theme-color" content="#1d5ce6">
+<link rel="manifest" href="./manifest.webmanifest">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
-/* =========================================================================
-1. THEME VARIABLES & BASE RESET (Light Mode & Soft Neutral Dark Mode)
-   ========================================================================= */
 :root {
   --bg: #f1f5f9;
   --surface: #ffffff;
@@ -26,6 +23,7 @@
   --primary: #2563eb;
   --shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
   --ui-scale: 1.00;
+  --active-color: #16a34a;
 }
 :root.dark {
   --bg: #18181b;
@@ -57,15 +55,11 @@ body {
   background: var(--bg);
 }
 
-/* =========================================================================
-2. APP SHELL & HEADER BAR
-   ========================================================================= */
 .app-shell {
-  position: fixed;
-  inset: 0;
   width: 100%;
   max-width: 480px;
-  height: 100%;
+  height: 100vh;
+  height: 100dvh;
   margin: 0 auto;
   background: var(--surface);
   border-left: 1px solid var(--line);
@@ -75,9 +69,17 @@ body {
   flex-direction: column;
   overflow: hidden;
 }
+
 @media (max-width: 480px) {
-  .app-shell { max-width: 100%; border-left: none; border-right: none; box-shadow: none; }
+  .app-shell {
+    max-width: 100%;
+    border-left: none;
+    border-right: none;
+    box-shadow: none;
+  }
 }
+
+/* Header */
 .top-bar {
   display: flex;
   align-items: center;
@@ -96,8 +98,6 @@ body {
 .brand h1 { font-size: 15px; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .brand-tag { font-size: 10.5px; color: var(--muted); font-weight: 600; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-
-/* Network Status Dot */
 .net-dot-wrap {
   width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 999px; background: var(--soft); border: 1px solid var(--line);
@@ -114,35 +114,58 @@ body {
 }
 .net-dot-wrap.syncing .live-dot {
   background: #f59e0b;
-  box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
-  animation: dotPulseAmber 1.2s ease-in-out infinite;
 }
-@keyframes dotPulseGreen { 0%,100% { box-shadow: 0 0 0 0 rgba(22,163,74,.55); opacity: 1; } 50% { box-shadow: 0 0 0 5px rgba(22,163,74,0); opacity: .8; } }
-@keyframes dotPulseRed   { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,.55); opacity: 1; } 50% { box-shadow: 0 0 0 5px rgba(220,38,38,0); opacity: .8; } }
-@keyframes dotPulseAmber { 0%,100% { box-shadow: 0 0 0 0 rgba(245,158,11,.55); opacity: 1; } 50% { box-shadow: 0 0 0 5px rgba(245,158,11,0); opacity: .75; } }
+@keyframes dotPulseGreen {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55); opacity: 1; }
+  50% { box-shadow: 0 0 0 5px rgba(22, 163, 74, 0); opacity: 0.8; }
+}
+@keyframes dotPulseRed {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); opacity: 1; }
+  50% { box-shadow: 0 0 0 5px rgba(220, 38, 38, 0); opacity: 0.8; }
+}
 .icon-btn, .menu-btn {
   width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
   background: var(--card); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
-.icon-btn:active { transform: scale(0.94); }
+.icon-btn:active, .menu-btn:active { transform: scale(0.94); }
 .icon-btn.spinning svg { animation: ptrSpin 0.7s linear infinite; }
+@keyframes ptrSpin { to { transform: rotate(360deg); } }
 
-/* =========================================================================
-3. PAGES & HOME KPI CARDS
-   ========================================================================= */
+/* Pages */
 .pages-wrap { flex: 1; min-height: 0; position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .page {
-  display: none; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-  padding: 10px 11px 12px; zoom: var(--ui-scale);
+  display: none;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 11px 12px;
+  zoom: var(--ui-scale);
 }
 .page.active { display: flex; flex-direction: column; gap: 9px; }
 
-.kpi-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+/* KPI Row 1 */
+.kpi-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
 .kpi-simple {
-  position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line);
-  border-radius: 14px; padding: 11px 8px 10px; text-align: center; cursor: pointer; color: var(--ink);
-  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 8px 10px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
 }
@@ -157,9 +180,17 @@ body {
 .k-sub { font-size: 9px; font-weight: 500; color: var(--muted); }
 .kpi-simple.active { border-color: var(--bar); box-shadow: 0 0 0 1.5px var(--bar), 0 6px 16px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
 
+/* KPI Row 2 */
 .kpi-split-card {
-  position: relative; overflow: hidden; background: var(--card); border: 1px solid var(--line);
-  border-radius: 14px; padding: 9px 6px 6px; display: flex; flex-direction: column; gap: 6px;
+  position: relative;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px 6px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
 }
@@ -182,49 +213,64 @@ body {
 .split-btn.active { border-color: var(--bar); background: var(--card); color: var(--num); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
 .split-btn.active strong { color: var(--num); }
 
-/* Lunch Break Section */
+/* Break Bar */
 .break-bar {
-  position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 11px; flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 9px 11px;
+  flex-shrink: 0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
-.break-bar::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3.5px; background: #f59e0b; }
+.break-bar::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0; width: 3.5px; background: #f59e0b;
+}
 .break-summary {
   display: flex; align-items: center; gap: 9px; cursor: pointer;
-  padding: 2px 6px 2px 4px; border-radius: 8px; border: none; background: transparent; color: var(--ink); flex-shrink: 0;
+  padding: 2px 6px 2px 4px; border-radius: 8px; border: none; background: transparent;
+  color: var(--ink); flex-shrink: 0;
 }
 .break-summary.active .break-badge-num { background: #f59e0b; color: #ffffff; }
 .break-badge-num {
   width: 34px; height: 34px; border-radius: 10px; background: #fef3c7; color: #d97706;
-  font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+  font-size: 16px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums; transition: background 0.2s ease, color 0.2s ease;
 }
 :root.dark .break-badge-num { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
 .break-summary-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; gap: 3px; }
 .break-summary-title { font-size: 11px; font-weight: 800; color: var(--ink); }
 .break-summary-sub { font-size: 9px; font-weight: 600; color: var(--muted); }
-.break-seg { display: flex; align-items: center; gap: 6px; flex: 1; max-width: 220px; }
+.break-seg {
+  display: flex; align-items: center; gap: 6px; background: transparent; padding: 0;
+  border-radius: 10px; border: none; flex: 1; max-width: 220px;
+}
 .break-seg-btn {
   flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px;
   padding: 7px 10px; border-radius: 9px; border: 1.5px solid transparent;
-  font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap; transition: all 0.18s ease;
+  font-size: 10.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  transition: all 0.18s ease;
 }
 .break-seg-btn strong { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .break-seg-btn.on { background: #fff8f1; border-color: #fed7aa; color: #c2410c; }
 .break-seg-btn.on strong { color: #ea580c; }
 .break-seg-btn.ret { background: #f7f5ff; border-color: #ddd6fe; color: #6d28d9; }
 .break-seg-btn.ret strong { color: #7c3aed; }
-.break-seg-btn.on.active { background: #ffedd5; border-color: #fb923c; color: #9a3412; }
-.break-seg-btn.ret.active { background: #ede9fe; border-color: #a78bfa; color: #5b21b6; }
+.break-seg-btn.on.active { background: #ffedd5; border-color: #fb923c; color: #9a3412; box-shadow: 0 2px 6px rgba(234, 88, 12, 0.14); }
+.break-seg-btn.ret.active { background: #ede9fe; border-color: #a78bfa; color: #5b21b6; box-shadow: 0 2px 6px rgba(124, 58, 237, 0.14); }
 :root.dark .break-seg-btn.on { background: rgba(249, 115, 22, 0.12); border-color: rgba(251, 146, 60, 0.28); color: #fdba74; }
-:root.dark .break-seg-btn.on strong { color: #fb923c; }
 :root.dark .break-seg-btn.ret { background: rgba(139, 92, 246, 0.12); border-color: rgba(196, 181, 253, 0.28); color: #ddd6fe; }
-:root.dark .break-seg-btn.ret strong { color: #c4b5fd; }
 
-/* =========================================================================
-4. PANELS, SEARCH & SPLIT-HEADER DATA TABLES (Scrollbar strictly below header)
-   ========================================================================= */
+/* Panels & Fixed-Header Tables */
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px; flex-shrink: 0; }
-.panel-grow { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.panel-grow { flex: 1; min-height: 220px; display: flex; flex-direction: column; overflow: hidden; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-shrink: 0; }
 .panel-head h2 { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .date-pill { font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--line); font-variant-numeric: tabular-nums; flex-shrink: 0; }
@@ -234,10 +280,6 @@ body {
   border: 1px solid var(--line); background: var(--soft); color: var(--ink);
   font-size: 12.5px; font-weight: 500; outline: none;
 }
-.search-input::-webkit-search-cancel-button,
-.search-input::-webkit-search-decoration,
-.search-input::-webkit-search-results-button,
-.search-input::-webkit-search-results-decoration { -webkit-appearance: none; appearance: none; display: none; }
 .search-input::placeholder { font-size: 11px; color: var(--muted); opacity: 0.85; }
 .search-input:focus { border-color: var(--primary); }
 .search-clear {
@@ -247,8 +289,7 @@ body {
 }
 .search-clear.show { display: inline-flex; }
 
-/* Split table shell: fixed header row on top, scrolling body below */
-.table-shell {
+.table-card-wrap {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -262,12 +303,8 @@ body {
   flex-shrink: 0;
   background: var(--soft);
   border-bottom: 1.5px solid var(--line);
-  overflow: hidden;
 }
-:root.dark .table-head-fixed {
-  background: #242429;
-  border-bottom-color: #383840;
-}
+:root.dark .table-head-fixed { background: #242429; border-bottom-color: #383840; }
 .table-body-scroll {
   flex: 1;
   min-height: 0;
@@ -275,57 +312,60 @@ body {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
 }
-/* Auto-hide scrollbar for Daily Punches (visible only while scrolling) */
-.table-body-scroll.autohide-scroll {
-  scrollbar-width: none;
+.excel-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11.5px;
 }
-.table-body-scroll.autohide-scroll.is-scrolling {
-  scrollbar-width: thin;
-}
-.table-body-scroll.autohide-scroll::-webkit-scrollbar {
-  width: 5px;
-}
-.table-body-scroll.autohide-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-.table-body-scroll.autohide-scroll::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 999px;
-}
-.table-body-scroll.autohide-scroll.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.45);
-}
-:root.dark .table-body-scroll.autohide-scroll.is-scrolling::-webkit-scrollbar-thumb {
-  background: rgba(179, 179, 188, 0.42);
-}
-
-.excel-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 11.5px; }
-.excel-table thead th {
-  background: transparent;
+.excel-table th {
   color: var(--ink);
   font-size: 9.5px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  padding: 9px 9px;
+  padding: 9px 8px;
   text-align: left;
   white-space: nowrap;
 }
-#empHeadTable th:first-child { text-align: center; }
-.excel-table tbody tr { transition: background-color 0.14s ease; }
+.excel-table td {
+  padding: 9px 8px;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--line);
+}
+.excel-table tbody tr:last-child td { border-bottom: none; }
 .excel-table tbody tr:hover { background: #f0f6ff; }
 :root.dark .excel-table tbody tr:hover { background: rgba(255, 255, 255, 0.05); }
-.excel-table tbody td { padding: 9px 9px; vertical-align: middle; border-bottom: 1px solid var(--line); }
-.excel-table tbody tr:last-child td { border-bottom: none; }
-.t-emp-name { font-weight: 700; color: var(--ink); line-height: 1.25; }
-.t-emp-sub { font-size: 9.8px; color: var(--muted); margin-top: 1.5px; font-weight: 500; }
 
-/* Theme-matched Employee ID Pills */
+/* Auto-hide scrollbar for Daily Punches */
+.auto-hide-scroll {
+  scrollbar-width: none;
+}
+.auto-hide-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.auto-hide-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 99px;
+}
+.auto-hide-scroll.is-scrolling {
+  scrollbar-width: thin;
+}
+.auto-hide-scroll.is-scrolling::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+}
+
+.t-emp-name { font-weight: 700; color: var(--ink); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-emp-sub { font-size: 9.8px; color: var(--muted); margin-top: 1.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emp-id-pill {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 2.5px 7px; border-radius: 6px;
   background: var(--pill); border: 1px solid var(--line); color: var(--ink);
   font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.queued-tag {
+  margin-left: 5px; font-size: 8.5px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+  background: #fef3c7; color: #b45309;
 }
 
 .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2.5px 7.5px; border-radius: 999px; font-size: 9.5px; font-weight: 700; white-space: nowrap; }
@@ -345,13 +385,9 @@ body {
 :root.dark .badge.gateout { background: rgba(225, 29, 72, 0.22); color: #fb7185; }
 :root.dark .badge.gatein { background: rgba(13, 148, 136, 0.22); color: #5eead4; }
 .gate-reason-sub { font-size: 9px; font-weight: 600; color: var(--muted); margin-top: 2px; line-height: 1.1; padding-left: 2px; }
-.overnight-tag { font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: #fef3c7; color: #b45309; margin-left: 4px; }
-.queued-tag { font-size: 8px; font-weight: 800; padding: 1px 4px; border-radius: 4px; background: #e0e7ff; color: #4338ca; margin-left: 4px; }
 
-/* =========================================================================
-5. ATTENDANCE PAGE: MODE SWITCHER, SWIPE, SCANNER, MANUAL ENTRY & CARDS
-   ========================================================================= */
-.action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+/* Attendance Page */
+.action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-bottom: 7px; }
 .act-card {
   position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   padding: 9px 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: center; cursor: pointer;
@@ -376,34 +412,58 @@ body {
 .act-sub { font-size: 8px; font-weight: 500; color: var(--muted); }
 .act-card.active { border-color: var(--bar); box-shadow: 0 0 0 1.5px var(--bar), 0 6px 14px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
 
-/* Gate Out Reason Sub-Tabs (Default greyed out; active = Green for Factory Work, Red for Personal Work) */
+/* Gate Out Sub Buttons */
 .gate-out-sub {
   display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 7px;
   background: var(--soft); padding: 4px; border-radius: 10px; border: 1px solid var(--line);
   opacity: 0.45; pointer-events: none; filter: grayscale(1);
   transition: opacity 0.18s ease, filter 0.18s ease;
 }
-.gate-out-sub.open { opacity: 1; pointer-events: auto; filter: none; }
-.gate-sub-btn {
-  padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--pill);
-  color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer; transition: all 0.16s ease;
+.gate-out-sub.open {
+  opacity: 1; pointer-events: auto; filter: none;
 }
-.gate-sub-btn[data-reason="Factory Work"].active { background: #dcfce7; color: #166534; border-color: #4ade80; box-shadow: 0 1px 4px rgba(22, 163, 74, 0.18); }
-.gate-sub-btn[data-reason="Personal Work"].active { background: #fee2e2; color: #991b1b; border-color: #f87171; box-shadow: 0 1px 4px rgba(220, 38, 38, 0.18); }
-:root.dark .gate-sub-btn[data-reason="Factory Work"].active { background: rgba(22, 163, 74, 0.28); color: #bbf7d0; border-color: #4ade80; }
-:root.dark .gate-sub-btn[data-reason="Personal Work"].active { background: rgba(220, 38, 38, 0.28); color: #fecaca; border-color: #f87171; }
+.gate-sub-btn {
+  padding: 7px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--card);
+  color: var(--muted); font-size: 11px; font-weight: 800; cursor: pointer;
+  transition: all 0.16s ease;
+}
+.gate-sub-btn[data-reason="Factory Work"].active {
+  background: #dcfce7;
+  color: #166534;
+  border-color: #4ade80;
+  box-shadow: 0 1px 4px rgba(22, 163, 74, 0.18);
+}
+.gate-sub-btn[data-reason="Personal Work"].active {
+  background: #fee2e2;
+  color: #991b1b;
+  border-color: #f87171;
+  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.18);
+}
+:root.dark .gate-sub-btn[data-reason="Factory Work"].active {
+  background: rgba(22, 163, 74, 0.28);
+  color: #bbf7d0;
+  border-color: #4ade80;
+}
+:root.dark .gate-sub-btn[data-reason="Personal Work"].active {
+  background: rgba(220, 38, 38, 0.28);
+  color: #fecaca;
+  border-color: #f87171;
+}
 
-/* QR Scanner / Manual Entry Mode Switcher & Swipe Track */
+/* Mode Switcher */
 .mode-switch {
   display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
   background: var(--soft); padding: 4px; border-radius: 11px; border: 1px solid var(--line);
 }
 .mode-tab {
   padding: 7px 10px; border-radius: 8px; border: 1px solid transparent;
-  background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 800; cursor: pointer;
-  transition: all 0.15s ease;
+  background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 800;
+  cursor: pointer; transition: all 0.15s ease;
 }
-.mode-tab.active { background: var(--card); color: var(--primary); border-color: var(--line); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
+.mode-tab.active {
+  background: var(--card); color: var(--primary); border-color: var(--line);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+}
 .mode-viewport { width: 100%; overflow: hidden; touch-action: pan-y; }
 .mode-track {
   display: flex; width: 200%; transform: translate3d(0%, 0, 0);
@@ -412,72 +472,128 @@ body {
 .mode-track.dragging { transition: none; }
 .mode-pane { width: 50%; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; padding: 1px; }
 
-.emp-preview-card {
-  display: none; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line);
-}
-.emp-preview-card.show { display: flex; }
-.emp-preview-card.error { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
-:root.dark .emp-preview-card.error { background: rgba(220, 38, 38, 0.16); border-color: rgba(248, 113, 113, 0.35); color: #fca5a5; }
-
+/* ALWAYS-VISIBLE STANDBY SCANNER CARD (Full-Frame Camera) */
 .scanner-card {
-  border: 1px solid var(--line); border-radius: 14px; padding: 8px; background: var(--soft);
-  display: flex; flex-direction: column; gap: 8px;
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 10px;
+  background: var(--soft);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
 }
 .scanner-card.is-live {
-  border-color: var(--active-color, #16a34a);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--active-color, #16a34a) 18%, transparent);
+  border-color: var(--active-color);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--active-color) 18%, transparent);
 }
 .cam-top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.status-badge {
+.cam-status-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 800; background: var(--pill); color: var(--muted); transition: all 0.25s ease;
+  background: var(--pill); color: var(--muted); font-size: 10.5px; font-weight: 800;
+  transition: all 0.2s ease;
 }
-.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
-.scanner-card.is-live .status-badge {
-  background: color-mix(in srgb, var(--active-color, #16a34a) 16%, var(--card));
-  color: var(--active-color, #16a34a);
+.cam-status-dot { width: 7px; height: 7px; border-radius: 50%; background: #94a3b8; }
+.scanner-card.is-live .cam-status-badge {
+  background: color-mix(in srgb, var(--active-color) 15%, white);
+  color: var(--active-color);
 }
-.scanner-card.is-live .status-dot { background: var(--active-color, #16a34a); }
-.btn-stop-cam { padding: 4px 10px; border-radius: 7px; border: 1px solid #fecdd3; background: #fff1f2; color: #be123c; font-size: 11px; font-weight: 800; cursor: pointer; }
-.scanner-card:not(.is-live) .btn-stop-cam { opacity: 0.45; pointer-events: none; }
+.scanner-card.is-live .cam-status-dot {
+  background: var(--active-color);
+  animation: pulseDot 1.4s infinite;
+}
+@keyframes pulseDot {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
+}
+.btn-stop-cam {
+  padding: 4px 10px; border-radius: 7px; border: 1px solid #fecdd3; background: #fff1f2;
+  color: #be123c; font-size: 11px; font-weight: 800; cursor: pointer;
+  opacity: 0.4; pointer-events: none; transition: all 0.18s ease;
+}
+.scanner-card.is-live .btn-stop-cam { opacity: 1; pointer-events: auto; }
+
 .scanner-viewport {
-  position: relative; width: 100%; height: 210px; border-radius: 12px; overflow: hidden;
+  position: relative;
+  width: 100%;
+  height: 230px;
+  border-radius: 12px;
+  overflow: hidden;
   background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
-  display: flex; align-items: center; justify-content: center;
 }
+#qr-reader {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 1;
+  width: 100% !important;
+  height: 100% !important;
+  border-radius: 12px;
+  overflow: hidden;
+  display: none;
+  border: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+.scanner-card.is-live #qr-reader { display: block; }
+#qr-reader > div {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+#qr-reader video {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 100% !important;
+  min-height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 12px;
+  display: block !important;
+}
+#qr-shaded-region { display: none !important; opacity: 0 !important; border: none !important; }
+
 .standby-ui {
-  position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 8px;
-  color: #cbd5e1; text-align: center; padding: 14px; transition: opacity 0.25s ease, transform 0.25s ease;
+  position: absolute; inset: 0; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px;
+  color: #cbd5e1; text-align: center; padding: 18px;
+  transition: opacity 0.2s ease;
 }
+.scanner-card.is-live .standby-ui { opacity: 0; pointer-events: none; }
 .standby-icon {
-  width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14); display: flex; align-items: center; justify-content: center; color: #e2e8f0;
+  width: 52px; height: 52px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex; align-items: center; justify-content: center; color: #e2e8f0;
 }
-.standby-title { font-size: 13px; font-weight: 700; color: #f8fafc; }
-.standby-sub { font-size: 10.5px; color: #94a3b8; max-width: 210px; line-height: 1.35; }
-.scanner-card.is-live .standby-ui { opacity: 0; transform: scale(0.95); pointer-events: none; }
-.scan-corner {
-  position: absolute; z-index: 3; width: 24px; height: 24px;
-  border-color: rgba(255, 255, 255, 0.28); border-style: solid; pointer-events: none; transition: border-color 0.25s ease;
+.standby-title { font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+.standby-sub { font-size: 10.5px; color: #94a3b8; max-width: 220px; line-height: 1.4; }
+
+.corner {
+  position: absolute; z-index: 3; width: 26px; height: 26px;
+  border-color: rgba(255, 255, 255, 0.3); border-style: solid; pointer-events: none;
+  transition: border-color 0.2s ease;
 }
-.scanner-card.is-live .scan-corner { border-color: var(--active-color, #16a34a); }
-.scan-corner.tl { top: 14px; left: 14px; border-width: 3px 0 0 3px; border-top-left-radius: 7px; }
-.scan-corner.tr { top: 14px; right: 14px; border-width: 3px 3px 0 0; border-top-right-radius: 7px; }
-.scan-corner.bl { bottom: 14px; left: 14px; border-width: 0 0 3px 3px; border-bottom-left-radius: 7px; }
-.scan-corner.br { bottom: 14px; right: 14px; border-width: 0 3px 3px 0; border-bottom-right-radius: 7px; }
+.scanner-card.is-live .corner { border-color: var(--active-color); }
+.corner.tl { top: 14px; left: 14px; border-width: 3.5px 0 0 3.5px; border-top-left-radius: 8px; }
+.corner.tr { top: 14px; right: 14px; border-width: 3.5px 3.5px 0 0; border-top-right-radius: 8px; }
+.corner.bl { bottom: 14px; left: 14px; border-width: 0 0 3.5px 3.5px; border-bottom-left-radius: 8px; }
+.corner.br { bottom: 14px; right: 14px; border-width: 0 3.5px 3.5px 0; border-bottom-right-radius: 8px; }
+
 .scan-laser {
   position: absolute; z-index: 3; left: 22px; right: 22px; height: 2.5px;
-  background: var(--active-color, #16a34a); box-shadow: 0 0 12px var(--active-color, #16a34a);
-  border-radius: 99px; opacity: 0; pointer-events: none;
+  background: var(--active-color); box-shadow: 0 0 12px var(--active-color); border-radius: 99px;
+  opacity: 0; pointer-events: none;
 }
-.scanner-card.is-live .scan-laser { opacity: 1; animation: scanLaserMove 2s ease-in-out infinite; }
-#qr-reader { position: absolute; inset: 0; z-index: 1; width: 100% !important; height: 100% !important; border-radius: 12px; overflow: hidden; display: none; border: none !important; }
-.scanner-card.is-live #qr-reader { display: block; }
-#qr-reader > div { width: 100% !important; height: 100% !important; }
-#qr-reader video { width: 100% !important; height: 100% !important; object-fit: cover !important; border-radius: 12px; display: block !important; }
-#qr-shaded-region { display: none !important; opacity: 0 !important; border: none !important; }
+.scanner-card.is-live .scan-laser { opacity: 1; animation: laserScan 2s ease-in-out infinite; }
+@keyframes laserScan {
+  0%, 100% { top: 26px; }
+  50% { top: 202px; }
+}
+
 .scan-banner {
   display: none; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 11px; border-radius: 10px; background: #dcfce7; color: #15803d;
@@ -486,55 +602,16 @@ body {
 .scan-banner.show { display: flex; }
 .scan-banner.error { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
 
-/* Manual Entry Box + Centered Date & Time Inputs */
+/* Manual Entry */
+.emp-preview-card {
+  display: none; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line);
+}
+.emp-preview-card.show { display: flex; }
+.emp-preview-card.error { border-color: #fca5a5; background: #fef2f2; color: #b91c1c; }
 .noqr-box {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px;
+  display: flex; flex-direction: column; gap: 7px; padding: 9px;
   background: var(--soft); border: 1px solid var(--line); border-radius: 12px;
-}
-.manual-meta { display: grid; grid-template-columns: 1.25fr 1fr 0.95fr; gap: 6px; align-items: stretch; }
-.meta-select, .meta-input {
-  width: 100%; min-height: 36px; padding: 7px 6px; border-radius: 8px; border: 1px solid var(--line);
-  background: var(--card); color: var(--ink); font-size: 11px; font-weight: 700; outline: none;
-}
-.meta-input {
-  text-align: center;
-  line-height: 1.2;
-}
-.date-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  border-radius: 8px;
-  border: 1px solid var(--line);
-  background: var(--card);
-  overflow: hidden;
-}
-.date-display {
-  width: 100%;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--ink);
-  pointer-events: none;
-  font-variant-numeric: tabular-nums;
-}
-.date-wrap input[type="date"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
-  border: none;
-}
-input[type="time"].meta-input {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
 }
 .manual-input-wrap { position: relative; display: flex; align-items: center; }
 .field {
@@ -548,25 +625,46 @@ input[type="time"].meta-input {
   display: none; align-items: center; justify-content: center; cursor: pointer;
 }
 .manual-clear.show { display: inline-flex; }
+.manual-meta { display: grid; grid-template-columns: 1.25fr 1fr 0.9fr; gap: 6px; }
+.meta-select, .meta-input {
+  width: 100%; height: 34px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 11px; font-weight: 700; outline: none;
+}
+.date-wrap {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+}
+.date-wrap input[type="date"] {
+  position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer;
+}
+.date-display {
+  font-size: 11px; font-weight: 700; color: var(--ink); text-align: center;
+  display: flex; align-items: center; justify-content: center; width: 100%; height: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.time-input-center {
+  text-align: center !important;
+  display: flex; align-items: center; justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
 .btn-primary {
   width: 100%; padding: 11px 14px; border-radius: 12px; border: none;
   background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
   color: #ffffff; font-size: 13px; font-weight: 800; letter-spacing: 0.01em;
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.28);
 }
-.btn-primary:active { transform: scale(0.98); }
 .manual-mark-bottom { display: none; margin-bottom: 8px; }
 .manual-mark-bottom.show { display: flex; }
+
 .feed-del {
   width: 26px; height: 26px; border-radius: 7px; border: none;
   background: transparent; color: var(--muted); font-size: 17px; font-weight: 700; line-height: 1;
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
 }
 
-/* =========================================================================
-6. SETTINGS DRAWER, BOTTOM DOCK, TOAST & CONFIRM MODAL
-   ========================================================================= */
+/* Settings Drawer */
 .drawer-overlay { position: fixed; inset: 0; z-index: 420; display: none; pointer-events: none; }
 .drawer-overlay.open { display: block; pointer-events: auto; }
 .drawer-backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(2px); }
@@ -577,37 +675,57 @@ input[type="time"].meta-input {
 }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .drawer-head h3 { font-size: 15px; font-weight: 800; }
-.m-close { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 18px; cursor: pointer; }
-.s-size-bar { display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 11px; background: var(--soft); border: 1px solid var(--line); }
+.m-close {
+  width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer;
+}
+.s-size-bar {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 11px;
+  background: var(--soft); border: 1px solid var(--line);
+}
 .s-size-actions { display: flex; align-items: center; gap: 6px; }
-.s-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 16px; font-weight: 800; cursor: pointer; }
+.s-btn {
+  width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 16px; font-weight: 800; cursor: pointer;
+}
 .s-pct { flex: 1; text-align: center; font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.s-reset { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 11px; font-weight: 800; cursor: pointer; }
-.drawer-note { margin-top: auto; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+.s-reset {
+  padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.drawer-note { font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 
+/* Bottom Dock & Vertically/Horizontally Centered Footer */
 .bottom-dock {
-  flex-shrink: 0; background: var(--surface); border-top: 1px solid var(--line);
-  padding: 6px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  display: flex; flex-direction: column; justify-content: center;
+  flex-shrink: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 6px 12px calc(6px + env(safe-area-inset-bottom, 0px));
 }
 .bottom-tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
-  background: var(--soft); padding: 4px; border-radius: 14px; border: 1px solid var(--line); touch-action: pan-y;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  background: var(--soft);
+  padding: 4px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
 }
 .tab-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 6px 4px; border-radius: 10px; border: none; background: transparent; color: var(--muted);
-  font-size: 9.5px; font-weight: 700; cursor: pointer; transition: all 0.16s ease;
+  font-size: 9.5px; font-weight: 700; cursor: pointer;
 }
 .tab-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
 .tab-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08); }
 .sticky-footer {
   display: flex; align-items: center; justify-content: center; gap: 4px;
-  min-height: 22px; padding-top: 6px; padding-bottom: 2px;
+  min-height: 26px; padding: 6px 0 4px; margin: 0;
   text-align: center; font-size: 9.5px; font-weight: 600; color: var(--muted); line-height: 1;
 }
-.heart { color: #e11d48; }
+.sticky-footer .heart { color: #e11d48; display: inline-flex; align-items: center; line-height: 1; vertical-align: middle; }
 
+/* Toast & Confirm Modal */
 .toast {
   position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%) translateY(14px);
   z-index: 400; background: #0f172a; color: #f8fafc; padding: 8px 14px; border-radius: 999px;
@@ -629,12 +747,10 @@ input[type="time"].meta-input {
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
 .btn-cancel { padding: 9px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .btn-danger { padding: 9px 12px; border-radius: 9px; border: none; background: #dc2626; color: #ffffff; font-size: 12.5px; font-weight: 700; cursor: pointer; }
-@keyframes ptrSpin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <div class="app-shell">
-  <!-- HEADER -->
   <header class="top-bar">
     <div class="brand">
       <div class="logo">
@@ -755,10 +871,12 @@ input[type="time"].meta-input {
         </button>
         <div class="break-seg">
           <button type="button" class="break-seg-btn on" data-filter="break:on">
-            <span>On Break:</span><strong id="cBrkOn">0</strong>
+            <span>On Break:</span>
+            <strong id="cBrkOn">0</strong>
           </button>
           <button type="button" class="break-seg-btn ret" data-filter="break:ret">
-            <span>Returned:</span><strong id="cBrkRet">0</strong>
+            <span>Returned:</span>
+            <strong id="cBrkRet">0</strong>
           </button>
         </div>
       </div>
@@ -769,27 +887,25 @@ input[type="time"].meta-input {
           <input class="search-input" id="empSearch" type="search" placeholder="Search ID, name, or department...">
           <button type="button" class="search-clear" id="empSearchClear" aria-label="Clear search">&times;</button>
         </div>
-        <!-- Fixed Header + Scrollable Body (scrollbar never enters header) -->
-        <div class="table-shell">
+        <div class="table-card-wrap">
           <div class="table-head-fixed">
-            <table class="excel-table" id="empHeadTable">
-              <colgroup>
-                <col style="width:19%;">
-                <col style="width:37%;">
-                <col style="width:24%;">
-                <col style="width:20%;">
-              </colgroup>
+            <table class="excel-table">
               <thead>
-                <tr><th>ID</th><th>Employee</th><th>Action</th><th>Time</th></tr>
+                <tr>
+                  <th style="width:22%;text-align:center;">ID</th>
+                  <th style="width:36%;">Employee</th>
+                  <th style="width:22%;">Action</th>
+                  <th style="width:20%;">Time</th>
+                </tr>
               </thead>
             </table>
           </div>
-          <div class="table-body-scroll" id="empTableScroll">
+          <div class="table-body-scroll">
             <table class="excel-table">
               <colgroup>
-                <col style="width:19%;">
-                <col style="width:37%;">
-                <col style="width:24%;">
+                <col style="width:22%;">
+                <col style="width:36%;">
+                <col style="width:22%;">
                 <col style="width:20%;">
               </colgroup>
               <tbody id="empTableBody"></tbody>
@@ -817,20 +933,20 @@ input[type="time"].meta-input {
             <div class="mode-pane active" id="paneScan">
               <div class="scanner-card" id="scannerCard">
                 <div class="cam-top-row">
-                  <div class="status-badge">
-                    <span class="status-dot"></span>
+                  <span class="cam-status-badge">
+                    <span class="cam-status-dot"></span>
                     <span id="camText">Camera Ready (Standby)</span>
-                  </div>
+                  </span>
                   <button type="button" class="btn-stop-cam" id="stopBtn">Close</button>
                 </div>
                 <div class="scanner-viewport">
-                  <div class="scan-corner tl"></div>
-                  <div class="scan-corner tr"></div>
-                  <div class="scan-corner bl"></div>
-                  <div class="scan-corner br"></div>
-                  <div class="scan-laser"></div>
                   <div id="qr-reader"></div>
-                  <div class="standby-ui" id="standbyUi">
+                  <div class="corner tl"></div>
+                  <div class="corner tr"></div>
+                  <div class="corner bl"></div>
+                  <div class="corner br"></div>
+                  <div class="scan-laser"></div>
+                  <div class="standby-ui">
                     <div class="standby-icon">
                       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
@@ -842,7 +958,7 @@ input[type="time"].meta-input {
                   </div>
                 </div>
               </div>
-              <p style="font-size:11.5px;color:var(--muted);text-align:center;padding:6px 4px;">Tap any action button below to turn the QR scanner <b>ON</b> or <b>OFF</b>. Double-tap to jump to Manual Entry.</p>
+              <p style="font-size:11px;color:var(--muted);text-align:center;padding:2px 4px;">Tap any action button below to turn the QR scanner <b>ON</b> or <b>OFF</b>.</p>
             </div>
 
             <!-- MANUAL ENTRY PANE -->
@@ -861,12 +977,12 @@ input[type="time"].meta-input {
                   </select>
                   <div class="date-wrap">
                     <span class="date-display" id="manualDateDisplay">--</span>
-                    <input type="date" class="meta-input" id="manualDate">
+                    <input type="date" id="manualDate">
                   </div>
-                  <input type="time" class="meta-input" id="manualTime">
+                  <input type="time" class="meta-input time-input-center" id="manualTime">
                 </div>
                 <div class="manual-input-wrap">
-                  <input class="field" id="manualId" type="text" inputmode="decimal" placeholder="Enter ID(s) e.g. 1, 2, 005">
+                  <input class="field" id="manualId" type="text" inputmode="decimal" placeholder="Enter ID(s) e.g. 1, 2, 5">
                   <button type="button" class="manual-clear" id="manualClearBtn" aria-label="Clear ID">&times;</button>
                 </div>
               </div>
@@ -880,13 +996,12 @@ input[type="time"].meta-input {
             <span>Mark Attendance</span>
           </button>
 
-          <!-- Gate Out Reason Sub-Tabs (default unselected until user picks one) -->
           <div class="gate-out-sub" id="gateOutSub" aria-disabled="true">
             <button type="button" class="gate-sub-btn" data-reason="Factory Work" disabled>Factory Work</button>
             <button type="button" class="gate-sub-btn" data-reason="Personal Work" disabled>Personal Work</button>
           </div>
 
-          <div class="action-grid" id="actions">
+          <div class="action-grid" id="actions" style="margin-bottom:0;">
             <button type="button" class="act-card in active" data-action="Clock In"><span class="act-title">Clock In</span><strong class="act-count" id="qClockIn">0</strong><span class="act-sub">Tap to scan</span></button>
             <button type="button" class="act-card out" data-action="Clock Out"><span class="act-title">Clock Out</span><strong class="act-count" id="qClockOut">0</strong><span class="act-sub">Shift end</span></button>
             <button type="button" class="act-card brk" data-action="Break"><span class="act-title">Break</span><strong class="act-count" id="qBreak">0</strong><span class="act-sub">Tea / Lunch</span></button>
@@ -898,7 +1013,7 @@ input[type="time"].meta-input {
       </section>
     </main>
 
-    <!-- HISTORY PAGE (Daily Punches Feed) -->
+    <!-- HISTORY PAGE -->
     <main class="page" id="pageHistory">
       <section class="panel panel-grow">
         <div class="panel-head"><h2>Daily Punches</h2><span class="date-pill" id="punchCount">0</span></div>
@@ -906,28 +1021,26 @@ input[type="time"].meta-input {
           <input class="search-input" id="punchSearch" type="search" placeholder="Search punches by ID, name, dept, or action...">
           <button type="button" class="search-clear" id="punchSearchClear" aria-label="Clear punch search">&times;</button>
         </div>
-        <!-- Fixed Header + Auto-hide Scrollable Body -->
-        <div class="table-shell">
+        <div class="table-card-wrap">
           <div class="table-head-fixed">
             <table class="excel-table">
-              <colgroup>
-                <col style="width:41%;">
-                <col style="width:27%;">
-                <col style="width:20%;">
-                <col style="width:12%;">
-              </colgroup>
               <thead>
-                <tr><th>Employee</th><th>Action</th><th>Time</th><th style="text-align:center;">Del</th></tr>
+                <tr>
+                  <th style="width:40%;">Employee</th>
+                  <th style="width:26%;">Action</th>
+                  <th style="width:20%;">Time</th>
+                  <th style="width:14%;text-align:center;">Del</th>
+                </tr>
               </thead>
             </table>
           </div>
-          <div class="table-body-scroll autohide-scroll" id="punchTableScroll">
+          <div class="table-body-scroll auto-hide-scroll" id="punchTableScroll">
             <table class="excel-table">
               <colgroup>
-                <col style="width:41%;">
-                <col style="width:27%;">
+                <col style="width:40%;">
+                <col style="width:26%;">
                 <col style="width:20%;">
-                <col style="width:12%;">
+                <col style="width:14%;">
               </colgroup>
               <tbody id="feedTableBody"></tbody>
             </table>
@@ -937,7 +1050,6 @@ input[type="time"].meta-input {
     </main>
   </div>
 
-  <!-- BOTTOM DOCK (3 Tabs: Home, Attendance, History) -->
   <nav class="bottom-dock" aria-label="Primary Navigation">
     <div class="bottom-tabs">
       <button type="button" class="tab-btn active" data-page="pageHome" aria-label="Home">
@@ -957,7 +1069,7 @@ input[type="time"].meta-input {
   </nav>
 </div>
 
-<!-- SETTINGS DRAWER -->
+<!-- Settings Drawer -->
 <div class="drawer-overlay" id="drawer">
   <div class="drawer-backdrop" id="drawerBg"></div>
   <aside class="drawer-panel">
@@ -975,13 +1087,13 @@ input[type="time"].meta-input {
       </div>
     </div>
     <button type="button" class="btn-primary" id="hardRefreshBtn" style="padding:10px 12px;font-size:12px;">Hard Refresh &amp; Clear Cache</button>
-    <p class="drawer-note">Synced with Google Sheets. Offline punches are queued automatically and synced when the connection returns.</p>
+    <p class="drawer-note">Synced with Google Sheets. Offline punches are queued safely and uploaded automatically when online.</p>
   </aside>
 </div>
 
-<!-- TOAST & DELETE CONFIRMATION MODAL -->
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<!-- Delete Confirmation Modal -->
 <div class="confirm-overlay" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
   <div class="confirm-backdrop" id="confirmBackdrop"></div>
   <div class="confirm-card">
@@ -994,6 +1106,6 @@ input[type="time"].meta-input {
   </div>
 </div>
 
-<script src="./mobile.js" defer></script>
+<script src="./mobile.js"></script>
 </body>
 </html>
