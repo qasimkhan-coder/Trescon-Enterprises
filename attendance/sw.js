@@ -1,50 +1,78 @@
 /* =========================================================================
-   TRESCON ENTERPRISES — SERVICE WORKER (sw.js)
-   Cache version: trescon-qr-v15
-   Caches core app shell for offline support and instant updates.
+   TRESCON ENTERPRISES — QR ATTENDANCE SERVICE WORKER
+   Handles offline caching for static assets and QR scanner library.
    ========================================================================= */
 
-const CACHE = 'trescon-qr-v15';
+const CACHE = 'trescon-qr-v14';
 const ASSETS = [
-  './',
   './mobile.html',
   './mobile.js',
   './manifest.webmanifest'
 ];
+const CDN_ASSETS = [
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'
+];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    await cache.addAll(ASSETS);
+    for (const url of CDN_ASSETS) {
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (res.ok) await cache.put(url, res);
+      } catch (_) {}
+    }
+  })());
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(ASSETS)).catch(() => {})
-  );
 });
 
-self.addEventListener('activate', event => {
-  event.waitUntil(
+self.addEventListener('activate', e => {
+  e.waitUntil(
     caches.keys().then(keys =>
       Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
+    )
   );
+  self.clients.claim();
 });
 
-self.addEventListener('fetch', event => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
 
-  // Never cache Google Apps Script API calls
-  if (req.url.includes('script.google.com') || req.url.includes('script.googleusercontent.com')) {
+  const url = new URL(e.request.url);
+  /* Never cache Google Apps Script API requests */
+  if (url.hostname.includes('script.google.com')) return;
+
+  const isStaticAsset =
+    url.origin === self.location.origin ||
+    url.hostname.includes('unpkg.com');
+
+  if (isStaticAsset) {
+    e.respondWith(
+      caches.match(e.request).then(cached => {
+        const networkFetch = fetch(e.request)
+          .then(res => {
+            if (res && res.ok && (res.type === 'basic' || res.type === 'cors')) {
+              const copy = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, copy));
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || networkFetch;
+      })
+    );
     return;
   }
 
-  event.respondWith(
-    fetch(req)
-      .then(res => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const clone = res.clone();
-          caches.open(CACHE).then(cache => cache.put(req, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then(cached => cached || caches.match('./mobile.html')))
+  e.respondWith(
+    fetch(e.request).catch(async () => {
+      const cached = await caches.match(e.request);
+      if (cached) return cached;
+      if (e.request.mode === 'navigate') {
+        return caches.match('./mobile.html');
+      }
+      return new Response('', { status: 504, statusText: 'Offline' });
+    })
   );
 });
